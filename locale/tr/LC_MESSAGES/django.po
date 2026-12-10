@@ -1,0 +1,175 @@
+# Turkish translation for PulseWatch.
+# This file is distributed under the same license as the PulseWatch package (MIT).
+msgid ""
+msgstr ""
+"Project-Id-Version: PulseWatch\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-10 20:13+0000\n"
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "English"
+msgstr "İngilizce"
+
+msgid "Turkish"
+msgstr "Türkçe"
+
+msgid "Preferences"
+msgstr "Tercihler"
+
+msgid "Accounts"
+msgstr "Hesaplar"
+
+msgid "language"
+msgstr "dil"
+
+msgid "Language of the interface and of notifications sent to you."
+msgstr "Arayüzün ve size gönderilen bildirimlerin dili."
+
+msgid "user"
+msgstr "kullanıcı"
+
+msgid "users"
+msgstr "kullanıcılar"
+
+msgid "Monitors"
+msgstr "Monitörler"
+
+msgid "HTTP(S)"
+msgstr "HTTP(S)"
+
+msgid "HTTP(S) keyword"
+msgstr "HTTP(S) anahtar kelime"
+
+msgid "TCP port"
+msgstr "TCP portu"
+
+msgid "SSL certificate"
+msgstr "SSL sertifikası"
+
+msgid "Unknown"
+msgstr "Bilinmiyor"
+
+msgid "Up"
+msgstr "Çalışıyor"
+
+msgid "Down"
+msgstr "Çöktü"
+
+msgid "Paused"
+msgstr "Duraklatıldı"
+
+msgid "owner"
+msgstr "sahip"
+
+msgid "name"
+msgstr "ad"
+
+msgid "type"
+msgstr "tür"
+
+msgid "URL"
+msgstr "URL"
+
+msgid "method"
+msgstr "metot"
+
+msgid "request body"
+msgstr "istek gövdesi"
+
+msgid "expected status code"
+msgstr "beklenen durum kodu"
+
+msgid "keyword"
+msgstr "anahtar kelime"
+
+msgid "host"
+msgstr "sunucu"
+
+msgid "port"
+msgstr "port"
+
+msgid "check interval (seconds)"
+msgstr "kontrol aralığı (saniye)"
+
+msgid "timeout (seconds)"
+msgstr "zaman aşımı (saniye)"
+
+msgid "next check at"
+msgstr "sonraki kontrol"
+
+msgid "last checked at"
+msgstr "son kontrol"
+
+msgid "active"
+msgstr "etkin"
+
+msgid "failures before down"
+msgstr "çöktü sayılmadan önceki hata sayısı"
+
+msgid "successes before up"
+msgstr "çalışıyor sayılmadan önceki başarı sayısı"
+
+msgid "state"
+msgstr "durum"
+
+msgid "monitor"
+msgstr "monitör"
+
+msgid "monitors"
+msgstr "monitörler"
+
+msgid "A URL is required for HTTP monitors."
+msgstr "HTTP monitörleri için URL gereklidir."
+
+msgid "A keyword is required for keyword monitors."
+msgstr "Anahtar kelime monitörleri için anahtar kelime gereklidir."
+
+msgid "A host is required for this monitor type."
+msgstr "Bu monitör türü için sunucu gereklidir."
+
+msgid "A port is required for TCP monitors."
+msgstr "TCP monitörleri için port gereklidir."
+
+msgid "Log out"
+msgstr "Çıkış yap"
+
+msgid "Dashboard"
+msgstr "Panel"
+
+msgid "Name"
+msgstr "Ad"
+
+msgid "Type"
+msgstr "Tür"
+
+msgid "Status"
+msgstr "Durum"
+
+msgid "No monitors yet."
+msgstr "Henüz monitör yok."
+
+msgid ""
+"Monitors can be added from the admin panel for now. The monitor screens "
+"arrive in the next release."
+msgstr ""
+"Şimdilik monitörler yönetim panelinden eklenebilir. Monitör ekranları bir "
+"sonraki sürümde geliyor."
+
+msgid "Language"
+msgstr "Dil"
+
+msgid "Log in"
+msgstr "Giriş yap"
+
+msgid "Self-hosted uptime monitoring."
+msgstr "Kendi sunucunuzda çalışan uptime izleme."
+
+msgid "Username"
+msgstr "Kullanıcı adı"
+
+msgid "Password"
+msgstr "Parola"

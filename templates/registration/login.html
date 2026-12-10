@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Log in" %} · PulseWatch{% endblock %}
+
+{% block content %}
+<section class="card narrow">
+  <h1>{% translate "Log in" %}</h1>
+  <p class="muted">{% translate "Self-hosted uptime monitoring." %}</p>
+  <form method="post">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="error">{{ form.non_field_errors|join:" " }}</div>
+    {% endif %}
+    <label for="id_username">{% translate "Username" %}</label>
+    <input type="text" name="username" id="id_username" autocomplete="username" required autofocus>
+    <label for="id_password">{% translate "Password" %}</label>
+    <input type="password" name="password" id="id_password" autocomplete="current-password" required>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit" class="primary">{% translate "Log in" %}</button>
+  </form>
+</section>
+{% endblock %}

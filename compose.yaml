@@ -1,0 +1,35 @@
+# PulseWatch: download this file and .env.example, then see README.md.
+name: pulsewatch
+
+services:
+  web:
+    image: ghcr.io/seybinrencir/pulsewatch:${PULSEWATCH_IMAGE_TAG:-latest}
+    command: ["web"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://pulsewatch:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/pulsewatch
+    ports:
+      - "${PULSEWATCH_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: pulsewatch
+      POSTGRES_USER: pulsewatch
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pulsewatch -d pulsewatch"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    # No published ports: the database is only reachable on the internal network.
+
+volumes:
+  pgdata:

@@ -1,0 +1,8 @@
+# Development override: build the image from source instead of pulling it from GHCR.
+#   docker compose -f compose.yaml -f compose.dev.yaml up --build
+services:
+  web:
+    image: pulsewatch:dev
+    build:
+      context: .
+      dockerfile: docker/Dockerfile

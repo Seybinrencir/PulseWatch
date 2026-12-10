@@ -1,0 +1,239 @@
+# AGENTS.md — PulseWatch
+
+This file is for coding agents (Claude Code, Codex, etc.) and contributors working on PulseWatch. Source: the "PulseWatch Development Plan" (2026-12-09), plus later decisions noted below. These rules hold until the plan changes; if you need to break one, ask the user first.
+
+## 1. Project summary
+
+PulseWatch is a **self-hosted** uptime monitor. It checks websites, APIs and TCP services at regular intervals and sends a notification when a service goes down.
+
+- Stack: Python 3.12+, Django (current LTS), Celery, Redis, PostgreSQL.
+- Install: the published `compose.yaml` + `docker compose up -d`. The image is pulled from GHCR; users never build it.
+- No dependency on our domain, our VPS or any hosted service.
+
+## 2. Core principles
+
+1. Installation takes no more than 5 minutes.
+2. Data stays on the user's server.
+3. A solid core first, features second.
+4. Every feature ships with tests. Untested features are not merged.
+5. Release scope is frozen. New ideas go into an issue labelled `later`, not into code.
+
+## 3. Settled decisions
+
+| Topic | Decision |
+| --- | --- |
+| Primary language | **English.** Code, identifiers, comments, commit messages, docs, log messages and the default UI are all in English |
+| UI languages | English (default) + Turkish, selectable by the user, from v0.1 (see 5.8) |
+| User model | Multi-user schema (`owner` on every owned table), single-admin UI in v0.1 |
+| Frontend | Django Templates + HTMX + Tailwind (standalone CLI). No Node.js, no React |
+| Monitoring scope | v0.1: HTTP(S) + keyword. v0.2: TCP + SSL expiry. Later: DNS. No ICMP ping |
+| Notification channels | v0.1: email, generic webhook, **Telegram**. v0.2: Discord, Slack |
+| Installation | Docker Compose + GHCR image (amd64 + arm64) |
+| Scheduler | Dispatcher pattern (see 5.2) |
+| License | MIT |
+| Priority | A usable, installable v0.1 first |
+
+## 4. Repository layout
+
+```text
+pulsewatch/
+├── config/              settings/{base,dev,prod}.py, celery.py, urls.py
+├── pulsewatch/
+│   ├── accounts/        users, login, profile (incl. language preference)
+│   ├── monitors/        Monitor model, forms, HTMX views
+│   ├── checks/          dispatcher, run_check task, CheckResult, retention
+│   ├── engine/          pure Python: http.py, tcp.py, ssl.py, netguard.py
+│   ├── incidents/       state machine, Incident
+│   ├── notifications/   channels (email.py, webhook.py, telegram.py ...), outbox
+│   ├── statuspages/     public / token-protected status pages
+│   └── core/            /healthz, encryption helpers, shared code
+├── locale/              tr/LC_MESSAGES/django.po
+├── templates/  static/
+├── tests/               engine/, integration/
+├── docker/              Dockerfile, entrypoint.sh
+├── scripts/             init-env.sh, backup.sh
+├── compose.yaml  compose.dev.yaml  .env.example
+├── pyproject.toml       ruff, pytest, mypy config
+├── .github/             workflows/ci.yml, release.yml, ISSUE_TEMPLATE/
+└── README.md  LICENSE  CONTRIBUTING.md  SECURITY.md  CHANGELOG.md
+```
+
+Ask the user before adding a new app or top-level folder.
+
+## 5. Architecture rules
+
+### 5.1 Engine isolation
+- `pulsewatch/engine` **never imports Django** (no `django`, no `pulsewatch.<app>.models`, no settings).
+- Input is a `CheckSpec` dataclass; output is a `CheckOutcome` dataclass.
+- The engine is unit-testable without network access and passes mypy `--strict`.
+- Engine output is language-neutral: it returns `error_type` codes, never translated text.
+
+### 5.2 Scheduling (dispatcher)
+- **No** per-monitor Celery Beat task. One periodic task, `dispatch_due_checks`, every 5 seconds.
+- Selection in one transaction: `is_active AND next_check_at <= now()`, `ORDER BY next_check_at LIMIT 200`, `FOR UPDATE SKIP LOCKED`.
+- For each selected monitor, write `next_check_at = now() + interval` and enqueue `run_check` via `transaction.on_commit`.
+- `Monitor.next_check_at` is the single source of truth.
+- A new monitor's first `next_check_at` is randomized within its interval.
+- Worker pool starts as `prefork`, concurrency 8 (configurable via `.env`).
+- Tasks are idempotent and use `acks_late`.
+
+### 5.3 netguard (SSRF protection)
+Every HTTP check **and** every outbound notification request (webhook, Telegram) goes through `engine/netguard.py`. Direct calls such as `httpx.get(...)` are forbidden.
+
+1. Only `http` and `https` schemes.
+2. Resolve the host and collect all A and AAAA records.
+3. Check each IP against the policy with `ipaddress` (normalize IPv4-mapped IPv6).
+4. Connect to the validated IP; send the Host header and TLS SNI with the original hostname (DNS rebinding protection, custom httpx transport).
+5. Follow redirects manually, at most 5; every hop repeats steps 1–4.
+6. Stream the response body, read at most 1 MB; total time is bounded by the timeout.
+7. Classify the result with `error_type`: `timeout`, `dns`, `tls`, `refused`, `status`, `keyword`, `blocked`.
+
+| Target | Default | Setting |
+| --- | --- | --- |
+| Loopback, link-local, cloud metadata (169.254.169.254), unspecified, multicast | Always blocked | None |
+| Private networks (10/8, 172.16/12, 192.168/16, fc00::/7) | Blocked | `PULSEWATCH_ALLOW_PRIVATE_TARGETS=true` or a CIDR allowlist |
+| Public internet | Allowed | — |
+
+### 5.4 Incident state machine
+- Defaults `fail_threshold=3`, `recover_threshold=1`; both configurable per monitor.
+- UNKNOWN/UP → DOWN: open an incident, queue a "down" notification.
+- DOWN → UP: close the incident, queue an "up" notification with the outage duration.
+- UNKNOWN → UP (first success): no notification.
+- Any → PAUSED: no checks, any open incident is closed.
+- Evaluation locks the monitor row with `select_for_update`. A partial unique index (`resolved_at IS NULL`) enforces one open incident per monitor.
+
+### 5.5 Notifications (outbox)
+- In the **same transaction** as the state change, write one `NotificationDelivery` row per linked channel.
+- A separate `send_delivery` task sends them; on failure retry with increasing delay (1, 5, 15 min ...), at most 5 attempts, then `failed`.
+- Notification errors **never** stop the check loop.
+- One "down" and one "up" notification per incident (optional reminder every N hours while down).
+- Every channel has a "Send test notification" action in the UI.
+
+Channels in v0.1:
+
+| Channel | Config (Fernet-encrypted) | Notes |
+| --- | --- | --- |
+| Email | recipient list; SMTP settings come from `.env` | Plain text + HTML body |
+| Webhook | URL, optional secret | JSON body, HMAC-SHA256 signature in `X-PulseWatch-Signature` |
+| Telegram | bot token, chat ID | See below |
+
+Telegram rules:
+- Use the Bot API `sendMessage` endpoint (`https://api.telegram.org/bot<token>/sendMessage`) with `chat_id`, `text`, `parse_mode=HTML`. Escape monitor names and URLs before inserting them into HTML.
+- The bot token is a secret: store it encrypted, never log it, and never put the full request URL into `last_error` or logs (it contains the token).
+- Handle `429 Too Many Requests` by honoring `retry_after` from the response; treat `400`/`401`/`403` (bad token, bot blocked, wrong chat) as permanent failures with a clear `last_error`.
+- Message content: status (DOWN/UP), monitor name, URL, cause (`error_type` + short detail), time, and outage duration on recovery. Use the channel's language setting (see 5.8).
+- No polling, no webhooks *from* Telegram, no third-party Telegram library in v0.1: one HTTP call through netguard is enough.
+- README explains setup: create a bot with BotFather, get the chat ID, paste both into the channel form, press "Send test notification".
+
+### 5.6 Security
+- Minimum check interval is 30 seconds (validated in the model and the form).
+- User-Agent: `PulseWatch/<version> (+repo URL)`.
+- Secrets (monitor `headers`, channel `config` incl. Telegram bot tokens) are Fernet-encrypted; the key comes from `.env`.
+- Tokens (API, status page) are stored only as hashes.
+- Login rate limiting, Django CSRF, an HTMX-compatible CSP.
+- Never write secrets to logs, error messages or `error_detail`.
+
+### 5.7 Data retention
+- Raw `CheckResult` rows are kept 30 days by default (configurable).
+- A nightly task rolls the previous day up into `DailyStat` and deletes old rows in batches.
+- Table partitioning waits until after v1.0.
+
+### 5.8 Internationalization (English + Turkish)
+- `LANGUAGE_CODE = "en"`, `LANGUAGES = [("en", "English"), ("tr", "Türkçe")]`, `USE_I18N = True`, `LocaleMiddleware` enabled, `LOCALE_PATHS = [BASE_DIR / "locale"]`.
+- Language resolution order: the user's saved preference (field on the user/profile) → language cookie → browser `Accept-Language` → English.
+- A language switcher in the UI (navbar and login page) using Django's `set_language` view.
+- **All** user-facing strings are written in English and wrapped: `{% translate %}` / `{% blocktranslate %}` in templates, `gettext_lazy` in models, forms and choices, `gettext` in views. No hard-coded user-facing text.
+- Model `verbose_name`s and choice labels are translatable; stored values (e.g. `state = "down"`) stay English codes.
+- Notifications (email, Telegram, webhook text fields) are rendered in the language set on the channel (default: the owner's language) using `translation.override`. Webhook JSON keys and codes stay English.
+- Dates and numbers use Django's locale formatting.
+- Workflow: `uv run python manage.py makemessages -l tr` → edit `locale/tr/LC_MESSAGES/django.po` → `compilemessages`. Compiled `.mo` files are built in the Docker image, not committed.
+- A new feature is not done until its strings have Turkish translations. CI fails on missing or fuzzy entries in `tr`.
+- Logs, exceptions, admin-only debug output and code comments stay English only.
+
+## 6. Data model
+
+| Table | Key points | Version |
+| --- | --- | --- |
+| `Monitor` | owner, type (http/keyword/tcp/ssl), interval_s ≥ 30, thresholds, counters, state (unknown/up/down/paused), next_check_at. Index `(is_active, next_check_at)`. Encrypted headers | v0.1 |
+| `CheckResult` | BigAutoField; ok, status_code, response_ms, error_type, error_detail (truncated). Index `(monitor, checked_at DESC)` | v0.1 |
+| `DailyStat` | total, ok_count, avg_ms, p95_ms. Unique `(monitor, day)` | v0.1 |
+| `Incident` | started_at, resolved_at, cause, first/last_failure. Partial unique index | v0.1 |
+| `NotificationChannel` | owner, kind (email/webhook/telegram; discord/slack in v0.2), name, language (en/tr), config (Fernet JSON), is_active | v0.1 |
+| `MonitorChannel` | monitor ↔ channel | v0.1 |
+| `NotificationDelivery` | outbox: event, status, attempts, next_attempt_at, last_error | v0.1 |
+| `StatusPage` + `StatusPageMonitor` | slug, is_public, access_token_hash | v0.2 |
+| `ApiToken` | token_hash, last_used_at | v0.3 |
+
+`AUTH_USER_MODEL = "accounts.User"` (custom user, defined from the first migration). The UI language preference is `User.language` (`en` | `tr`).
+
+## 7. Tools and commands
+
+- Dependency management: `uv`. Settings: `django-environ`. HTTP: `httpx`.
+
+```bash
+uv sync                                          # install dependencies
+uv run ruff check .                              # lint
+uv run ruff format .                             # format
+uv run mypy pulsewatch config                    # type check (engine will be strict)
+uv run pytest                                    # tests (compile .po with polib automatically)
+uv run python manage.py makemessages -l tr --no-obsolete --no-location --ignore ".venv/*" --ignore "tests/*"
+uv run python scripts/check_translations.py      # fail on untranslated / fuzzy entries
+sh scripts/init-env.sh                           # create .env with SECRET_KEY, FERNET_KEY, POSTGRES_PASSWORD
+docker compose -f compose.yaml -f compose.dev.yaml up --build   # full stack from source
+docker compose up -d                             # end-user run (pulls ghcr.io/seybinrencir/pulsewatch)
+```
+
+Notes:
+- Settings modules: `config.settings.dev` (default for `manage.py`, SQLite fallback), `test` (pytest), `prod` (Docker image). `DATABASE_URL` overrides the database everywhere.
+- `makemessages` needs GNU gettext. If it is not installed locally, run it in the builder image: `docker build --target builder -t pulsewatch:builder -f docker/Dockerfile .` then `docker run --rm -v "$PWD:/src" -w /src -e SECRET_KEY=x -e DATABASE_URL=sqlite:////tmp/x.db pulsewatch:builder /opt/venv/bin/python manage.py makemessages ...`.
+- The Dockerfile lives at `docker/Dockerfile`; the entrypoint is invoked via `sh` so it needs no executable bit.
+- On the maintainer's Windows machine, Smart App Control blocks uv-managed Python builds. Use the system Python (`UV_PYTHON_PREFERENCE=only-system`) and call tools as `.venv\Scripts\python.exe -m <tool>`.
+
+Run ruff, mypy and pytest before calling a task finished; if any is red, it is not finished.
+
+## 8. Testing rules
+
+| Layer | Tools | Covers |
+| --- | --- | --- |
+| Engine unit | pytest + respx | status, keyword, timeout classification; netguard IP rules (table-driven) |
+| Models and services | pytest-django + factory_boy + time-machine | incident transitions, thresholds, retention task |
+| Notifications | pytest + respx | email/webhook/Telegram payloads, HMAC signature, Telegram 429/4xx handling, token never in `last_error`, message rendered in `en` and `tr` |
+| i18n | pytest-django | language switcher, user preference wins over `Accept-Language`, no missing `tr` entries |
+| Integration | real PostgreSQL + Redis in CI | dispatcher and `SKIP LOCKED`; end to end: monitor → check → incident → notification |
+| Security | bandit, pip-audit, Trivy, CodeQL | code, dependencies, image |
+
+- Engine coverage at least 80%.
+- Tests never hit the real network (no real Telegram calls).
+
+## 9. Git, CI and releases
+
+- Commit messages follow Conventional Commits (`feat:`, `fix:`, `chore:` ...), in English. Versioning follows SemVer.
+- `ci.yml` (every PR): ruff → mypy → translation check → pytest → docker build. Nothing merges unless all are green.
+- `release.yml` (`v*` tag): multi-arch image → `ghcr.io/<user>/pulsewatch` (`<version>` + `latest`) → GitHub Release from CHANGELOG.
+- Dependabot weekly, pre-commit (ruff).
+- Do not commit, push or tag unless the user explicitly asks.
+
+## 10. Docker rules
+
+- One image, three roles: `web`, `worker`, `beat`. Plus PostgreSQL and Redis: 5 containers total.
+- Multi-stage Dockerfile, Python slim, non-root user, no build tools in the final image, WhiteNoise, `HEALTHCHECK`, `compilemessages` at build time.
+- Entrypoint: `web` runs `migrate` then gunicorn; `worker` and `beat` wait for the database.
+- `depends_on` + `condition: service_healthy`. PostgreSQL and Redis expose no ports; only `web` publishes 8000.
+
+## 11. Out of scope for v0.1
+
+ICMP ping, React/Node.js, per-monitor Beat tasks, table partitioning, multi-user UI and roles, REST API, status pages, TCP/SSL/DNS monitoring, Discord/Slack, languages other than English and Turkish.
+
+## 12. Roadmap and current phase
+
+| Phase | Weeks | Scope | Done when |
+| --- | --- | --- | --- |
+| 1 — v0.0 Foundation | 1–2 | Repo, Django skeleton, compose (web + PostgreSQL), `/healthz`, first CI, `Monitor` model, i18n settings + `locale/` | Login page loads after `docker compose up`, CI green |
+| 2 — v0.1-alpha | 3–4 | Engine HTTP + netguard, Monitor CRUD (HTMX), "Check now", result history, language switcher + user preference, Turkish translations for these screens | A real site is checked and its result listed, in English and Turkish |
+| 3 — v0.1-beta | 5–6 | Redis, Celery worker + beat, dispatcher, incident state machine, dashboard | Checks keep running with the panel closed; incidents open and close |
+| 4 — v0.1.0 | 7–8 | Email + webhook + **Telegram** notifications, retention, GHCR image, docs (incl. Telegram setup), SECURITY.md, full Turkish translation | A site going down sends a Telegram message; a newcomer installs it from the README in 5 minutes |
+| v0.2 | 9–12 | TCP, SSL expiry, Discord/Slack, status pages, first-run wizard, charts | — |
+| v0.3 | 13–16 | Multi-user + roles, REST API + tokens, YAML import/export, `/metrics` | — |
+| v1.0 | later | Maintenance windows, DNS monitoring, stable API | — |
+
+**Current phase: Phase 1 — v0.0 Foundation.** Update this line when a phase meets its "done when" criterion.

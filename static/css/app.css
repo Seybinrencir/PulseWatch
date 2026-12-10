@@ -1,0 +1,36 @@
+/* Temporary hand-written styles. Replaced by Tailwind (standalone CLI) in v0.1-alpha. */
+:root {
+  --bg: #f6f7f9;
+  --fg: #1b1f24;
+  --muted: #5b6470;
+  --card: #ffffff;
+  --border: #d9dde3;
+  --accent: #2563eb;
+  --up: #15803d;
+  --down: #b91c1c;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); }
+.topbar { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1.5rem; background: var(--card); border-bottom: 1px solid var(--border); }
+.brand { font-weight: 700; color: var(--fg); text-decoration: none; }
+.topbar-actions { display: flex; align-items: center; gap: 1rem; }
+.topbar-actions form { margin: 0; }
+.container { max-width: 960px; margin: 2rem auto; padding: 0 1.5rem; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1.5rem; }
+.narrow { max-width: 380px; margin: 3rem auto; }
+.muted { color: var(--muted); }
+.footer { text-align: center; font-size: 0.85rem; padding: 2rem 0; }
+label { display: block; margin: 1rem 0 0.25rem; font-weight: 600; }
+input[type="text"], input[type="password"] { width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 6px; font: inherit; }
+button { font: inherit; cursor: pointer; }
+.primary { margin-top: 1.5rem; width: 100%; padding: 0.6rem; background: var(--accent); color: #fff; border: 0; border-radius: 6px; }
+.link-button { background: none; border: 0; color: var(--accent); padding: 0; }
+.lang-switcher { display: flex; gap: 0.25rem; }
+.lang-button { padding: 0.2rem 0.5rem; border: 1px solid var(--border); background: var(--card); border-radius: 4px; font-size: 0.8rem; }
+.lang-button.active { background: var(--fg); color: #fff; border-color: var(--fg); }
+.error { color: var(--down); margin-bottom: 0.5rem; }
+.table { width: 100%; border-collapse: collapse; background: var(--card); }
+.table th, .table td { text-align: left; padding: 0.6rem; border-bottom: 1px solid var(--border); }
+.badge { padding: 0.15rem 0.5rem; border-radius: 999px; font-size: 0.8rem; background: var(--border); }
+.badge-up { background: #dcfce7; color: var(--up); }
+.badge-down { background: #fee2e2; color: var(--down); }
