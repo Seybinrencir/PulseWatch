@@ -4,6 +4,7 @@
     <a class="font-semibold text-slate-900 hover:text-blue-600" href="{% url 'monitors:detail' monitor.pk %}">{{ monitor.name }}</a>
     <div class="truncate text-xs text-slate-500">{{ monitor.get_type_display }} · {{ monitor.url }}</div>
   </td>
+  <td>{% include "monitors/partials/state_badge.html" %}</td>
   <td>
     {% include "monitors/partials/result_badge.html" with result=monitor.last_result %}
     {% if monitor.last_result %}

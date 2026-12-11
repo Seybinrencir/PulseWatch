@@ -4,11 +4,11 @@ from django.urls import include, path
 
 from pulsewatch.accounts.views import set_language
 from pulsewatch.core.views import healthz
-from pulsewatch.monitors.views import monitor_list
+from pulsewatch.monitors.views import dashboard
 
 urlpatterns = [
     path("healthz", healthz, name="healthz"),
-    path("", monitor_list, name="home"),
+    path("", dashboard, name="home"),
     path("monitors/", include("pulsewatch.monitors.urls")),
     path(
         "login/",

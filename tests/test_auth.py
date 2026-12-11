@@ -43,4 +43,4 @@ def test_user_can_log_in_and_see_dashboard(client, user):
 
     dashboard = client.get("/")
     assert dashboard.status_code == 200
-    assert b"Monitors" in dashboard.content
+    assert b"Dashboard" in dashboard.content

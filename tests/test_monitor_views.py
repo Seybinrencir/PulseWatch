@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from pulsewatch.checks.models import CheckResult
+from pulsewatch.incidents.models import Incident
 from pulsewatch.monitors import views
 from pulsewatch.monitors.forms import parse_headers
 from pulsewatch.monitors.models import Monitor
@@ -433,3 +434,136 @@ def test_pages_load_csp_friendly_htmx(logged_in, monitor):
     assert '"includeIndicatorStyles": false' in content
     assert '"allowEval": false' in content
     assert "X-CSRFToken" in content
+
+
+# --- Dashboard and incidents ---------------------------------------------------------
+
+
+def open_incident(monitor, minutes_ago=5, **kwargs):
+    started = timezone.now() - timedelta(minutes=minutes_ago)
+    fields = {
+        "started_at": started,
+        "detected_at": started,
+        "last_failure_at": started,
+        "cause": "timeout",
+        "cause_detail": "timed out after 10 s",
+    }
+    fields.update(kwargs)
+    return Incident.objects.create(monitor=monitor, **fields)
+
+
+def test_dashboard_counts_states(logged_in, user):
+    for name, state in [("a", "up"), ("b", "up"), ("c", "down"), ("d", "paused")]:
+        m = Monitor.objects.create(owner=user, name=name, url="https://example.com/")
+        Monitor.objects.filter(pk=m.pk).update(state=state)
+    Monitor.objects.create(owner=user, name="e", url="https://example.com/")
+
+    response = logged_in.get(reverse("home"))
+
+    assert response.context["counts"] == {"up": 2, "down": 1, "unknown": 1, "paused": 1}
+
+
+def test_dashboard_shows_open_and_recent_incidents(logged_in, monitor, user, other_user):
+    Monitor.objects.filter(pk=monitor.pk).update(state="down")
+    current = open_incident(monitor)
+    past = open_incident(monitor, minutes_ago=90, resolved_at=timezone.now() - timedelta(hours=1))
+    foreign = Monitor.objects.create(owner=other_user, name="Theirs", url="https://x.example/")
+    open_incident(foreign)
+
+    response = logged_in.get(reverse("home"))
+
+    assert list(response.context["open_incidents"]) == [current]
+    assert list(response.context["recent_incidents"]) == [past]
+    content = response.content.decode()
+    assert "Open incidents" in content
+    assert "Recent incidents" in content
+    assert "(ongoing)" in content
+    assert "Theirs" not in content
+
+
+def test_dashboard_without_incidents_hides_the_sections(logged_in, monitor):
+    content = logged_in.get(reverse("home")).content.decode()
+
+    assert "Open incidents" not in content
+    assert "Recent incidents" not in content
+
+
+def test_dashboard_polls_and_htmx_gets_a_fragment(logged_in, monitor):
+    page = logged_in.get(reverse("home")).content.decode()
+    assert 'hx-trigger="every 30s"' in page
+
+    fragment = logged_in.get(reverse("home"), headers={**HTMX, "HX-Target": "dashboard"})
+
+    assert fragment.status_code == 200
+    content = fragment.content.decode()
+    assert "<html" not in content
+    assert 'id="dashboard"' in content
+
+
+def test_dashboard_query_count_does_not_grow_with_incidents(
+    logged_in, user, django_assert_max_num_queries
+):
+    for i in range(5):
+        m = Monitor.objects.create(owner=user, name=f"m{i}", url="https://example.com/")
+        open_incident(m)
+        open_incident(m, minutes_ago=60, resolved_at=timezone.now() - timedelta(minutes=30))
+
+    with django_assert_max_num_queries(10):
+        logged_in.get(reverse("home"))
+
+
+def test_row_shows_monitor_state(logged_in, monitor):
+    Monitor.objects.filter(pk=monitor.pk).update(state="down")
+
+    content = logged_in.get(reverse("home")).content.decode()
+
+    assert '<span class="badge badge-down">Down</span>' in content
+
+
+def test_detail_shows_state_and_incidents(logged_in, monitor):
+    Monitor.objects.filter(pk=monitor.pk).update(state="down")
+    open_incident(monitor)
+
+    content = logged_in.get(reverse("monitors:detail", args=[monitor.pk])).content.decode()
+
+    assert '<span class="badge badge-down">Down</span>' in content
+    assert "Incidents" in content
+    assert "Ongoing" in content
+    assert "timed out after 10 s" in content
+
+
+def test_edit_does_not_overwrite_state_written_by_a_check(logged_in, monitor):
+    # The form was loaded while the monitor was UNKNOWN; a check took it down meanwhile.
+    Monitor.objects.filter(pk=monitor.pk).update(
+        state="down", consecutive_failures=3, last_checked_at=timezone.now()
+    )
+
+    logged_in.post(reverse("monitors:edit", args=[monitor.pk]), form_data(name="Renamed"))
+
+    monitor.refresh_from_db()
+    assert monitor.name == "Renamed"
+    assert monitor.state == "down"
+    assert monitor.consecutive_failures == 3
+    assert monitor.last_checked_at is not None
+
+
+def test_pausing_closes_the_open_incident(logged_in, monitor):
+    incident = open_incident(monitor)
+
+    logged_in.post(reverse("monitors:toggle_pause", args=[monitor.pk]))
+
+    incident.refresh_from_db()
+    assert incident.resolved_at is not None
+
+
+def test_dashboard_in_turkish(logged_in, user, monitor):
+    user.language = "tr"
+    user.save()
+    Monitor.objects.filter(pk=monitor.pk).update(state="down")
+    open_incident(monitor)
+
+    content = logged_in.get(reverse("home")).content.decode()
+
+    assert "Pano" in content
+    assert "Açık olaylar" in content
+    assert "Çöktü" in content

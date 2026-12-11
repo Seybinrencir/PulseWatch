@@ -1,38 +1,13 @@
 {% extends "base.html" %}
 {% load i18n %}
 
-{% block title %}{% translate "Monitors" %} · PulseWatch{% endblock %}
+{% block title %}{% translate "Dashboard" %} · PulseWatch{% endblock %}
 
 {% block content %}
 <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-  <h1 class="text-2xl font-bold">{% translate "Monitors" %}</h1>
+  <h1 class="text-2xl font-bold">{% translate "Dashboard" %}</h1>
   <a class="btn btn-primary" href="{% url 'monitors:create' %}">{% translate "Add monitor" %}</a>
 </div>
 
-{% if monitors %}
-  <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-xs">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>{% translate "Name" %}</th>
-          <th>{% translate "Last check" %}</th>
-          <th>{% translate "Response" %}</th>
-          <th>{% translate "Interval" %}</th>
-          <th><span class="sr-only">{% translate "Actions" %}</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for monitor in monitors %}
-          {% include "monitors/partials/monitor_row.html" %}
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-{% else %}
-  <div class="card text-center">
-    <p class="font-medium">{% translate "No monitors yet." %}</p>
-    <p class="mt-1 text-sm text-slate-500">{% translate "Add a website or API and PulseWatch checks it for you." %}</p>
-    <a class="btn btn-primary mt-4" href="{% url 'monitors:create' %}">{% translate "Add your first monitor" %}</a>
-  </div>
-{% endif %}
+{% include "monitors/partials/dashboard.html" %}
 {% endblock %}
