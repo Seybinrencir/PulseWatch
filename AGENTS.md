@@ -174,11 +174,14 @@ Telegram rules:
 uv sync                                          # install dependencies
 uv run ruff check .                              # lint
 uv run ruff format .                             # format
-uv run mypy pulsewatch config                    # type check (engine will be strict)
+uv run mypy pulsewatch config                    # type check
+uv run mypy --strict pulsewatch/engine           # the engine must pass --strict
 uv run pytest                                    # tests (compile .po with polib automatically)
 uv run python manage.py makemessages -l tr --no-obsolete --no-location --ignore ".venv/*" --ignore "tests/*"
 uv run python scripts/check_translations.py      # fail on untranslated / fuzzy entries
 sh scripts/init-env.sh                           # create .env with SECRET_KEY, FERNET_KEY, POSTGRES_PASSWORD
+docker compose -f compose.dev.yaml run --rm css  # build static/css/app.css (Tailwind standalone CLI)
+docker compose -f compose.dev.yaml up css-watch  # rebuild it whenever templates/static change
 docker compose -f compose.yaml -f compose.dev.yaml up --build   # full stack from source
 docker compose up -d                             # end-user run (pulls ghcr.io/seybinrencir/pulsewatch)
 ```
@@ -187,6 +190,7 @@ Notes:
 - Settings modules: `config.settings.dev` (default for `manage.py`, SQLite fallback), `test` (pytest), `prod` (Docker image). `DATABASE_URL` overrides the database everywhere.
 - `makemessages` needs GNU gettext. If it is not installed locally, run it in the builder image: `docker build --target builder -t pulsewatch:builder -f docker/Dockerfile .` then `docker run --rm -v "$PWD:/src" -w /src -e SECRET_KEY=x -e DATABASE_URL=sqlite:////tmp/x.db pulsewatch:builder /opt/venv/bin/python manage.py makemessages ...`.
 - The Dockerfile lives at `docker/Dockerfile`; the entrypoint is invoked via `sh` so it needs no executable bit.
+- Tailwind CSS: the source is `static/src/app.css` (utilities in templates; only widget styles, shared components and dynamically built classes live there). `static/css/app.css` is a build output: never committed, built in the image (`css` stage, pinned CLI with checksum) and locally via the compose `css`/`css-watch` services. Classes must appear literally in templates or `static/js` to be generated; build them from parts (`badge-{{ x }}`) only for classes defined in `static/src/app.css`.
 - On the maintainer's Windows machine, Smart App Control blocks uv-managed Python builds. Use the system Python (`UV_PYTHON_PREFERENCE=only-system`) and call tools as `.venv\Scripts\python.exe -m <tool>`.
 
 Run ruff, mypy and pytest before calling a task finished; if any is red, it is not finished.

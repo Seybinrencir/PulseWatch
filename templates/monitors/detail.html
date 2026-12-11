@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ monitor.name }} · PulseWatch{% endblock %}
+
+{% block content %}
+<p class="mb-3 text-sm"><a class="text-blue-600 hover:underline" href="{% url 'home' %}">← {% translate "Monitors" %}</a></p>
+
+<div class="mb-6 flex flex-wrap items-start justify-between gap-4">
+  <div class="min-w-0">
+    <h1 class="text-2xl font-bold">{{ monitor.name }}</h1>
+    <p class="mt-1 truncate text-sm text-slate-500">{{ monitor.method }} {{ monitor.url }}</p>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <form method="post" action="{% url 'monitors:check' monitor.pk %}"
+          hx-post="{% url 'monitors:check' monitor.pk %}" hx-target="#results-section" hx-swap="outerHTML"
+          hx-disabled-elt="find button">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-primary">
+        {% translate "Check now" %}<span class="htmx-indicator" aria-hidden="true"> …</span>
+      </button>
+    </form>
+    <a class="btn" href="{% url 'monitors:edit' monitor.pk %}">{% translate "Edit" %}</a>
+    <form method="post" action="{% url 'monitors:toggle_pause' monitor.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn">{% if monitor.is_active %}{% translate "Pause" %}{% else %}{% translate "Resume" %}{% endif %}</button>
+    </form>
+    <a class="btn btn-danger" href="{% url 'monitors:delete' monitor.pk %}">{% translate "Delete" %}</a>
+  </div>
+</div>
+
+{% if not monitor.is_active %}
+  <div class="alert alert-info mb-6" role="status">{% translate "This monitor is paused. Scheduled checks are off; “Check now” still works." %}</div>
+{% endif %}
+
+<div class="card">
+  <dl class="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+    {% with dt="text-xs font-medium uppercase tracking-wide text-slate-500" dd="mt-1 text-sm" %}
+      <div><dt class="{{ dt }}">{% translate "Type" %}</dt><dd class="{{ dd }}">{{ monitor.get_type_display }}</dd></div>
+      <div><dt class="{{ dt }}">{% translate "Expected status" %}</dt><dd class="{{ dd }}">{{ monitor.expected_status }}</dd></div>
+      {% if monitor.type == "keyword" %}
+        <div><dt class="{{ dt }}">{% translate "Keyword" %}</dt><dd class="{{ dd }}"><code class="rounded bg-slate-100 px-1 py-0.5 font-mono text-xs">{{ monitor.keyword }}</code></dd></div>
+      {% endif %}
+      <div><dt class="{{ dt }}">{% translate "Interval" %}</dt><dd class="{{ dd }}">{% blocktranslate with seconds=monitor.interval_s %}{{ seconds }} s{% endblocktranslate %}</dd></div>
+      <div><dt class="{{ dt }}">{% translate "Timeout" %}</dt><dd class="{{ dd }}">{% blocktranslate with seconds=monitor.timeout_s %}{{ seconds }} s{% endblocktranslate %}</dd></div>
+      <div><dt class="{{ dt }}">{% translate "Down after" %}</dt><dd class="{{ dd }}">{% blocktranslate count counter=monitor.fail_threshold %}{{ counter }} failed check{% plural %}{{ counter }} failed checks{% endblocktranslate %}</dd></div>
+      <div><dt class="{{ dt }}">{% translate "Custom headers" %}</dt><dd class="{{ dd }}">{% if monitor.header_names %}{{ monitor.header_names|join:", " }}{% else %}<span class="text-slate-400">{% translate "None" %}</span>{% endif %}</dd></div>
+    {% endwith %}
+  </dl>
+</div>
+
+{% include "monitors/partials/results_section.html" %}
+{% endblock %}

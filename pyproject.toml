@@ -7,6 +7,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
+    "cryptography>=44",
     "django>=5.2,<5.3",
     "django-environ>=0.12",
     "gunicorn>=23",
@@ -33,7 +34,7 @@ ignore = ["RUF012"]
 
 [tool.ruff.lint.per-file-ignores]
 # RUF001: Turkish text (dotless ı) in assertions. S104: "0.0.0.0" as test data.
-"tests/**" = ["S101", "S104", "S106", "RUF001"]
+"tests/**" = ["S101", "S104", "S105", "S106", "RUF001"]
 "config/settings/dev.py" = ["S105"]
 
 [tool.pytest.ini_options]

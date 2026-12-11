@@ -1,0 +1,62 @@
+{% load i18n %}
+<section id="results-section" class="mt-6" aria-live="polite">
+  <div class="grid gap-4 sm:grid-cols-3">
+    <div class="card p-4">
+      <div class="text-xs text-slate-500">{% translate "Uptime (24 h)" %}</div>
+      <div class="mt-1 text-2xl font-bold">{% if stats.uptime is not None %}{{ stats.uptime|floatformat:2 }}%{% else %}—{% endif %}</div>
+    </div>
+    <div class="card p-4">
+      <div class="text-xs text-slate-500">{% translate "Avg. response (24 h)" %}</div>
+      <div class="mt-1 text-2xl font-bold">{% if stats.avg_ms is not None %}{{ stats.avg_ms }} ms{% else %}—{% endif %}</div>
+    </div>
+    <div class="card p-4">
+      <div class="text-xs text-slate-500">{% translate "Checks (24 h)" %}</div>
+      <div class="mt-1 text-2xl font-bold">{{ stats.total }}</div>
+    </div>
+  </div>
+
+  <h2 class="mt-8 mb-3 text-lg font-semibold">{% translate "Check history" %}</h2>
+  {% if page.object_list %}
+    <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-xs">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{% translate "Time" %}</th>
+            <th>{% translate "Result" %}</th>
+            <th>{% translate "Status code" %}</th>
+            <th>{% translate "Response" %}</th>
+            <th>{% translate "Detail" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for result in page %}
+            <tr>
+              <td class="whitespace-nowrap">{% include "monitors/partials/time.html" with value=result.checked_at %}</td>
+              <td>{% if result.ok %}<span class="badge badge-up">{% translate "OK" %}</span>{% else %}<span class="badge badge-down">{{ result.get_error_type_display }}</span>{% endif %}</td>
+              <td>{{ result.status_code|default_if_none:"—" }}</td>
+              <td class="whitespace-nowrap">{% if result.response_ms is not None %}{{ result.response_ms }} ms{% else %}—{% endif %}</td>
+              <td class="text-xs text-slate-500">{{ result.error_detail }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if page.has_other_pages %}
+      <nav class="mt-4 flex items-center justify-center gap-3" aria-label="{% translate 'Check history pages' %}">
+        {% if page.has_previous %}
+          <a class="btn btn-sm" href="?page={{ page.previous_page_number }}"
+             hx-get="{% url 'monitors:detail' monitor.pk %}?page={{ page.previous_page_number }}"
+             hx-target="#results-section" hx-swap="outerHTML">← {% translate "Newer" %}</a>
+        {% endif %}
+        <span class="text-xs text-slate-500">{% blocktranslate with number=page.number total=page.paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}</span>
+        {% if page.has_next %}
+          <a class="btn btn-sm" href="?page={{ page.next_page_number }}"
+             hx-get="{% url 'monitors:detail' monitor.pk %}?page={{ page.next_page_number }}"
+             hx-target="#results-section" hx-swap="outerHTML">{% translate "Older" %} →</a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <p class="text-sm text-slate-500">{% translate "No checks yet. Press “Check now” to run the first one." %}</p>
+  {% endif %}
+</section>

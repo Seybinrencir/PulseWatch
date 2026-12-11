@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load i18n static %}
+
+{% block title %}{% if monitor %}{% translate "Edit monitor" %}{% else %}{% translate "Add monitor" %}{% endif %} · PulseWatch{% endblock %}
+
+{% block content %}
+<p class="mb-3 text-sm">
+  {% if monitor %}<a class="text-blue-600 hover:underline" href="{% url 'monitors:detail' monitor.pk %}">← {{ monitor.name }}</a>
+  {% else %}<a class="text-blue-600 hover:underline" href="{% url 'home' %}">← {% translate "Monitors" %}</a>{% endif %}
+</p>
+<h1 class="mb-6 text-2xl font-bold">{% if monitor %}{% translate "Edit monitor" %}{% else %}{% translate "Add monitor" %}{% endif %}</h1>
+
+<form method="post" class="card max-w-2xl space-y-8" novalidate data-monitor-form>
+  {% csrf_token %}
+  {% if form.non_field_errors %}
+    <div class="alert alert-error" role="alert">{{ form.non_field_errors|join:" " }}</div>
+  {% endif %}
+
+  <fieldset class="space-y-4">
+    <legend class="mb-2 text-base font-semibold">{% translate "What to check" %}</legend>
+    {% include "partials/field.html" with field=form.name %}
+    {% include "partials/field.html" with field=form.type %}
+    {% include "partials/field.html" with field=form.url %}
+    <div data-show-when-type="keyword">{% include "partials/field.html" with field=form.keyword %}</div>
+  </fieldset>
+
+  <fieldset class="space-y-4">
+    <legend class="mb-2 text-base font-semibold">{% translate "Schedule" %}</legend>
+    <div class="grid gap-4 sm:grid-cols-2">
+      {% include "partials/field.html" with field=form.interval_s %}
+      {% include "partials/field.html" with field=form.timeout_s %}
+      {% include "partials/field.html" with field=form.fail_threshold %}
+      {% include "partials/field.html" with field=form.recover_threshold %}
+    </div>
+  </fieldset>
+
+  <details class="group border-t border-slate-200 pt-6"{% if form.method.errors or form.expected_status.errors or form.body.errors or form.headers_text.errors %} open{% endif %}>
+    <summary class="cursor-pointer text-base font-semibold select-none">{% translate "Advanced: request options" %}</summary>
+    <div class="mt-4 space-y-4">
+      <div class="grid gap-4 sm:grid-cols-2">
+        {% include "partials/field.html" with field=form.method %}
+        {% include "partials/field.html" with field=form.expected_status %}
+      </div>
+      <div data-show-when-method="POST">{% include "partials/field.html" with field=form.body %}</div>
+      {% include "partials/field.html" with field=form.headers_text %}
+      {% if form.clear_headers %}{% include "partials/field.html" with field=form.clear_headers %}{% endif %}
+    </div>
+  </details>
+
+  <div class="flex flex-wrap gap-2">
+    <button type="submit" class="btn btn-primary">{% if monitor %}{% translate "Save" %}{% else %}{% translate "Add monitor" %}{% endif %}</button>
+    <a class="btn" href="{% if monitor %}{% url 'monitors:detail' monitor.pk %}{% else %}{% url 'home' %}{% endif %}">{% translate "Cancel" %}</a>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/monitor-form.js' %}" defer></script>
+{% endblock %}

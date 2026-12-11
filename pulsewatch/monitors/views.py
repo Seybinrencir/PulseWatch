@@ -1,0 +1,177 @@
+"""Monitor screens. Every view works without JavaScript; HTMX only swaps fragments.
+
+All lookups are scoped to the logged-in user: another user's monitor is a 404.
+"""
+
+from datetime import timedelta
+from typing import Any
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Page, Paginator
+from django.db.models import Avg, Count, OuterRef, Q, QuerySet, Subquery
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext as _
+from django.views.decorators.http import require_http_methods, require_POST
+
+from pulsewatch.checks.models import CheckResult
+from pulsewatch.checks.services import UnsupportedMonitorType, run_check
+
+from .forms import MonitorForm
+from .models import Monitor
+from .services import pause_monitor, resume_monitor
+
+RESULTS_PER_PAGE = 25
+# "Check now" is ignored when the last check is younger than this.
+CHECK_NOW_COOLDOWN = timedelta(seconds=5)
+
+
+def _is_htmx(request: HttpRequest) -> bool:
+    return request.headers.get("HX-Request") == "true"
+
+
+def _owned(request: HttpRequest, pk: int) -> Monitor:
+    return get_object_or_404(Monitor, pk=pk, owner_id=request.user.pk)
+
+
+def _with_last_result(monitors: QuerySet[Monitor]) -> list[Monitor]:
+    """Attach `last_result` to each monitor with two queries in total."""
+    latest = CheckResult.objects.filter(monitor=OuterRef("pk")).order_by("-checked_at", "-id")
+    rows: list[Monitor] = list(monitors.annotate(last_result_id=Subquery(latest.values("id")[:1])))
+    results = CheckResult.objects.in_bulk(
+        [m.last_result_id for m in rows if m.last_result_id]  # type: ignore[attr-defined]
+    )
+    for monitor in rows:
+        monitor.last_result = results.get(monitor.last_result_id)  # type: ignore[attr-defined]
+    return rows
+
+
+def _stats(monitor: Monitor) -> dict[str, Any]:
+    since = timezone.now() - timedelta(hours=24)
+    agg = CheckResult.objects.filter(monitor=monitor, checked_at__gte=since).aggregate(
+        total=Count("id"),
+        ok_count=Count("id", filter=Q(ok=True)),
+        avg_ms=Avg("response_ms", filter=Q(ok=True)),
+    )
+    total = agg["total"]
+    return {
+        "total": total,
+        "uptime": (agg["ok_count"] * 100 / total) if total else None,
+        "avg_ms": round(agg["avg_ms"]) if agg["avg_ms"] is not None else None,
+    }
+
+
+def _results_page(request: HttpRequest, monitor: Monitor) -> Page[CheckResult]:
+    results = monitor.results.order_by("-checked_at", "-id")  # type: ignore[attr-defined]
+    return Paginator(results, RESULTS_PER_PAGE).get_page(request.GET.get("page"))
+
+
+def _results_context(request: HttpRequest, monitor: Monitor) -> dict[str, Any]:
+    return {
+        "monitor": monitor,
+        "page": _results_page(request, monitor),
+        "stats": _stats(monitor),
+    }
+
+
+@login_required
+def monitor_list(request: HttpRequest) -> HttpResponse:
+    monitors = _with_last_result(Monitor.objects.filter(owner_id=request.user.pk).order_by("name"))
+    return render(request, "monitors/list.html", {"monitors": monitors})
+
+
+@login_required
+def monitor_detail(request: HttpRequest, pk: int) -> HttpResponse:
+    monitor = _owned(request, pk)
+    context = _results_context(request, monitor)
+    if _is_htmx(request) and request.headers.get("HX-Target") == "results-section":
+        return render(request, "monitors/partials/results_section.html", context)
+    return render(request, "monitors/detail.html", context)
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def monitor_create(request: HttpRequest) -> HttpResponse:
+    form = MonitorForm(request.POST or None)
+    form.instance.owner = request.user  # type: ignore[assignment]
+    if request.method == "POST" and form.is_valid():
+        monitor = form.save()
+        messages.success(request, _("Monitor “%(name)s” created.") % {"name": monitor.name})
+        return redirect("monitors:detail", pk=monitor.pk)
+    return render(request, "monitors/form.html", {"form": form, "monitor": None})
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def monitor_edit(request: HttpRequest, pk: int) -> HttpResponse:
+    monitor = _owned(request, pk)
+    form = MonitorForm(request.POST or None, instance=monitor)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, _("Monitor “%(name)s” saved.") % {"name": monitor.name})
+        return redirect("monitors:detail", pk=monitor.pk)
+    return render(request, "monitors/form.html", {"form": form, "monitor": monitor})
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def monitor_delete(request: HttpRequest, pk: int) -> HttpResponse:
+    monitor = _owned(request, pk)
+    if request.method == "POST":
+        name = monitor.name
+        monitor.delete()
+        messages.success(request, _("Monitor “%(name)s” deleted.") % {"name": name})
+        return redirect("home")
+    result_count = monitor.results.count()  # type: ignore[attr-defined]
+    return render(
+        request, "monitors/confirm_delete.html", {"monitor": monitor, "result_count": result_count}
+    )
+
+
+@login_required
+@require_POST
+def monitor_check(request: HttpRequest, pk: int) -> HttpResponse:
+    """Run a check right away ("Check now")."""
+    monitor = _owned(request, pk)
+    recently = monitor.last_checked_at and (
+        timezone.now() - monitor.last_checked_at < CHECK_NOW_COOLDOWN
+    )
+    if not recently:
+        try:
+            run_check(monitor)
+        except UnsupportedMonitorType:
+            messages.error(request, _("This monitor type cannot be checked yet."))
+
+    if _is_htmx(request):
+        if request.POST.get("from") == "list":
+            (row,) = _with_last_result(Monitor.objects.filter(pk=monitor.pk))
+            return render(request, "monitors/partials/monitor_row.html", {"monitor": row})
+        return render(
+            request, "monitors/partials/results_section.html", _results_context(request, monitor)
+        )
+    return _redirect_back(request, monitor)
+
+
+@login_required
+@require_POST
+def monitor_toggle_pause(request: HttpRequest, pk: int) -> HttpResponse:
+    monitor = _owned(request, pk)
+    if monitor.is_active:
+        pause_monitor(monitor)
+        messages.success(request, _("Monitor “%(name)s” paused.") % {"name": monitor.name})
+    else:
+        resume_monitor(monitor)
+        messages.success(request, _("Monitor “%(name)s” resumed.") % {"name": monitor.name})
+    return _redirect_back(request, monitor)
+
+
+def _redirect_back(request: HttpRequest, monitor: Monitor) -> HttpResponse:
+    next_url = request.POST.get("next", "")
+    if next_url and url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return redirect(next_url)
+    return redirect("monitors:detail", pk=monitor.pk)

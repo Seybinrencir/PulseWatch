@@ -24,3 +24,6 @@ staticfiles/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Built by Tailwind (docker/Dockerfile, compose.dev.yaml); never committed
+static/css/app.css

@@ -15,3 +15,4 @@ tests
 .ruff_cache
 .coverage
 htmlcov
+static/css/app.css

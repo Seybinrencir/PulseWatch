@@ -1,8 +1,39 @@
 # Development override: build the image from source instead of pulling it from GHCR.
 #   docker compose -f compose.yaml -f compose.dev.yaml up --build
+#
+# Tailwind CSS for local development (writes static/css/app.css, which is not committed):
+#   docker compose -f compose.dev.yaml run --rm css        build once
+#   docker compose -f compose.dev.yaml up css-watch        rebuild on every change
 services:
   web:
     image: pulsewatch:dev
     build:
       context: .
       dockerfile: docker/Dockerfile
+
+  css: &css
+    profiles: ["css"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: tailwind
+    image: pulsewatch:tailwind
+    volumes:
+      - .:/src
+    command: ["tailwindcss", "--input", "static/src/app.css", "--output", "static/css/app.css"]
+
+  css-watch:
+    <<: *css
+    # Tailwind's own --watch relies on file events, which Docker Desktop does not pass
+    # through bind mounts from Windows/macOS. Poll instead: once a second, rebuild if any
+    # source file or folder (deletions) is newer than the last build. The stamp is touched
+    # before building, so edits made during a build are not missed.
+    command:
+      - sh
+      - -c
+      - |
+        build() { touch /tmp/built; tailwindcss --input static/src/app.css --output static/css/app.css; }
+        build
+        while sleep 1; do
+          if [ -n "$$(find static/src static/js templates -newer /tmp/built | head -n 1)" ]; then build; fi
+        done

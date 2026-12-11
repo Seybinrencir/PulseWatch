@@ -4,6 +4,8 @@ import os
 
 os.environ.setdefault("SECRET_KEY", "test-secret-key")
 os.environ.setdefault("DATABASE_URL", "sqlite://:memory:")
+# Test-only key, never used outside the test suite.
+os.environ.setdefault("FERNET_KEY", "lT8ZfPx7-pSRF5viPMuuUhSXka7uv2QoMhAPsnnXp7A=")
 os.environ["DEBUG"] = "false"
 
 from .base import *  # noqa: F403

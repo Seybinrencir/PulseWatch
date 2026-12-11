@@ -1,0 +1,27 @@
+{% load i18n %}
+<tr id="monitor-{{ monitor.pk }}">
+  <td class="max-w-md">
+    <a class="font-semibold text-slate-900 hover:text-blue-600" href="{% url 'monitors:detail' monitor.pk %}">{{ monitor.name }}</a>
+    <div class="truncate text-xs text-slate-500">{{ monitor.get_type_display }} · {{ monitor.url }}</div>
+  </td>
+  <td>
+    {% include "monitors/partials/result_badge.html" with result=monitor.last_result %}
+    {% if monitor.last_result %}
+      <div class="mt-1 text-xs text-slate-500">{% include "monitors/partials/time.html" with value=monitor.last_result.checked_at %}</div>
+    {% endif %}
+  </td>
+  <td class="whitespace-nowrap">{% if monitor.last_result.response_ms is not None %}{{ monitor.last_result.response_ms }} ms{% else %}<span class="text-slate-400">—</span>{% endif %}</td>
+  <td class="whitespace-nowrap">{% blocktranslate with seconds=monitor.interval_s %}{{ seconds }} s{% endblocktranslate %}</td>
+  <td class="text-right whitespace-nowrap">
+    <form method="post" action="{% url 'monitors:check' monitor.pk %}"
+          hx-post="{% url 'monitors:check' monitor.pk %}" hx-target="closest tr" hx-swap="outerHTML"
+          hx-disabled-elt="find button">
+      {% csrf_token %}
+      <input type="hidden" name="from" value="list">
+      <input type="hidden" name="next" value="{% url 'home' %}">
+      <button type="submit" class="btn btn-sm">
+        {% translate "Check now" %}<span class="htmx-indicator" aria-hidden="true"> …</span>
+      </button>
+    </form>
+  </td>
+</tr>

@@ -62,8 +62,10 @@ cd pulsewatch
 uv sync
 uv run pre-commit install
 
+docker compose -f compose.dev.yaml run --rm css   # build the Tailwind CSS (no Node.js needed)
 uv run python manage.py migrate        # SQLite by default in development
 uv run python manage.py runserver
+docker compose -f compose.dev.yaml up css-watch   # optional: rebuild CSS on template changes
 
 uv run pytest                          # tests
 uv run ruff check . && uv run ruff format .

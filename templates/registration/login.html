@@ -4,30 +4,35 @@
 {% block title %}{% translate "Log in" %} · PulseWatch{% endblock %}
 
 {% block content %}
-<section class="card narrow">
-  <h1>{% translate "Log in" %}</h1>
-  <p class="muted">{% translate "Self-hosted uptime monitoring." %}</p>
-  <form method="post">
+<section class="card mx-auto mt-8 max-w-sm">
+  <h1 class="text-2xl font-bold">{% translate "Log in" %}</h1>
+  <p class="mt-1 text-sm text-slate-500">{% translate "Self-hosted uptime monitoring." %}</p>
+  <form method="post" class="mt-6 space-y-4">
     {% csrf_token %}
     {% if form.non_field_errors %}
-      <div class="error">{{ form.non_field_errors|join:" " }}</div>
+      <div class="alert alert-error" role="alert">{{ form.non_field_errors|join:" " }}</div>
     {% endif %}
-    <label for="id_username">{% translate "Username" %}</label>
-    <input type="text" name="username" id="id_username" autocomplete="username" required autofocus>
-    <label for="id_password">{% translate "Password" %}</label>
-    <div class="password-field">
-      <input type="password" name="password" id="id_password" autocomplete="current-password" required>
-      <button type="button" class="password-toggle" hidden
-              data-password-toggle="id_password"
-              data-label-show="{% translate 'Show' %}"
-              data-label-hide="{% translate 'Hide' %}"
-              data-aria-show="{% translate 'Show password' %}"
-              data-aria-hide="{% translate 'Hide password' %}"
-              aria-controls="id_password" aria-pressed="false"
-              aria-label="{% translate 'Show password' %}">{% translate "Show" %}</button>
+    <div>
+      <label class="field-label" for="id_username">{% translate "Username" %}</label>
+      <input type="text" name="username" id="id_username" autocomplete="username" required autofocus>
+    </div>
+    <div>
+      <label class="field-label" for="id_password">{% translate "Password" %}</label>
+      <div class="relative">
+        <input type="password" name="password" id="id_password" autocomplete="current-password" required class="pr-20">
+        <button type="button" hidden
+                class="absolute inset-y-1 right-1 cursor-pointer rounded px-2 text-xs font-medium text-blue-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-600"
+                data-password-toggle="id_password"
+                data-label-show="{% translate 'Show' %}"
+                data-label-hide="{% translate 'Hide' %}"
+                data-aria-show="{% translate 'Show password' %}"
+                data-aria-hide="{% translate 'Hide password' %}"
+                aria-controls="id_password" aria-pressed="false"
+                aria-label="{% translate 'Show password' %}">{% translate "Show" %}</button>
+      </div>
     </div>
     <input type="hidden" name="next" value="{{ next }}">
-    <button type="submit" class="primary">{% translate "Log in" %}</button>
+    <button type="submit" class="btn btn-primary w-full">{% translate "Log in" %}</button>
   </form>
 </section>
 {% endblock %}

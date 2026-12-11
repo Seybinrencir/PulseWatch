@@ -8,6 +8,8 @@ class MonitorAdmin(admin.ModelAdmin):
     list_display = ("name", "type", "url", "state", "interval_s", "is_active", "owner")
     list_filter = ("type", "state", "is_active")
     search_fields = ("name", "url", "host")
+    # Encrypted secrets are edited in the monitor form, never shown in the admin.
+    exclude = ("headers",)
     readonly_fields = (
         "state",
         "consecutive_failures",

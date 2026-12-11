@@ -1,0 +1,114 @@
+/*
+ * Tailwind CSS v4 source. Built by the standalone CLI (no Node.js), never committed:
+ *   - Docker image: built in docker/Dockerfile (stage "css")
+ *   - local dev:    docker compose -f compose.dev.yaml run --rm css      (once)
+ *                   docker compose -f compose.dev.yaml up css-watch      (on change)
+ * Output: static/css/app.css
+ *
+ * Utilities go in the templates. This file only holds what templates cannot express:
+ * styles for elements Django renders without classes (form widgets), shared components,
+ * and classes that templates build dynamically (e.g. alert-{{ message.tags }}).
+ */
+@import "tailwindcss" source(none);
+
+@source "../../templates";
+@source "../js";
+
+@theme {
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+
+@layer base {
+  /* Django form widgets carry no classes. */
+  input:where([type="text"], [type="password"], [type="url"], [type="number"], [type="email"]),
+  select,
+  textarea {
+    @apply block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs placeholder:text-slate-400;
+    @apply focus:border-blue-500 focus:outline-2 focus:outline-blue-500/30;
+  }
+  textarea {
+    @apply font-mono;
+  }
+  input[type="checkbox"] {
+    @apply size-4 accent-blue-600;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex cursor-pointer items-center justify-center gap-1 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-xs no-underline;
+    @apply hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600;
+    @apply disabled:cursor-wait disabled:opacity-60;
+  }
+  .btn-primary {
+    @apply border-blue-600 bg-blue-600 text-white hover:bg-blue-700;
+  }
+  .btn-danger {
+    @apply border-red-200 text-red-700 hover:bg-red-50;
+  }
+  .btn-sm {
+    @apply px-2.5 py-1 text-xs;
+  }
+
+  .card {
+    @apply rounded-lg border border-slate-200 bg-white p-6 shadow-xs;
+  }
+
+  .badge {
+    @apply inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-slate-700;
+  }
+  .badge-up {
+    @apply bg-green-100 text-green-800;
+  }
+  .badge-down {
+    @apply bg-red-100 text-red-800;
+  }
+  .badge-paused {
+    @apply bg-amber-100 text-amber-800;
+  }
+
+  /* Django message levels: alert-success, alert-error, alert-info ... */
+  .alert {
+    @apply rounded-md border border-slate-200 bg-white px-4 py-3 text-sm;
+  }
+  .alert-success {
+    @apply border-green-200 bg-green-50 text-green-900;
+  }
+  .alert-error {
+    @apply border-red-200 bg-red-50 text-red-900;
+  }
+  .alert-info,
+  .alert-warning {
+    @apply border-amber-200 bg-amber-50 text-amber-900;
+  }
+
+  .data-table {
+    @apply min-w-full divide-y divide-slate-200 text-sm;
+  }
+  .data-table th {
+    @apply px-4 py-2.5 text-left text-xs font-semibold tracking-wide whitespace-nowrap text-slate-500 uppercase;
+  }
+  .data-table td {
+    @apply px-4 py-3 align-top;
+  }
+  .data-table tbody {
+    @apply divide-y divide-slate-100;
+  }
+
+  .field-label {
+    @apply mb-1 block text-sm font-medium text-slate-700;
+  }
+  .has-error :is(input, select, textarea) {
+    @apply border-red-500;
+  }
+}
+
+/* htmx request indicator: htmx's own injected <style> is disabled for the CSP. */
+.htmx-indicator {
+  display: none;
+}
+.htmx-request .htmx-indicator,
+.htmx-request.htmx-indicator {
+  display: inline;
+}

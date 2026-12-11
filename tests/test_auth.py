@@ -25,7 +25,7 @@ def test_login_page_has_password_toggle(client):
     assert 'aria-controls="id_password"' in content
     assert "js/password-toggle.js" in content
     # Hidden until the script runs, so the form still works without JavaScript.
-    assert 'class="password-toggle" hidden' in content
+    assert 'type="button" hidden' in content
 
 
 def test_password_toggle_is_translated(client):
@@ -43,4 +43,4 @@ def test_user_can_log_in_and_see_dashboard(client, user):
 
     dashboard = client.get("/")
     assert dashboard.status_code == 200
-    assert b"Dashboard" in dashboard.content
+    assert b"Monitors" in dashboard.content

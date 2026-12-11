@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PulseWatch\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 12:06+0000\n"
+"POT-Creation-Date: 2026-12-11 12:41+0000\n"
 "Language: tr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -89,6 +89,62 @@ msgstr "kontrol sonuçları"
 msgid "Monitors"
 msgstr "Monitörler"
 
+#, python-format
+msgid "Line %(line)d: use the form \"Name: value\"."
+msgstr "Satır %(line)d: \"Ad: değer\" biçimini kullanın."
+
+#, python-format
+msgid "Line %(line)d: “%(name)s” is not a valid header name."
+msgstr "Satır %(line)d: “%(name)s” geçerli bir başlık adı değil."
+
+#, python-format
+msgid "Line %(line)d: the %(name)s header is set by PulseWatch."
+msgstr "Satır %(line)d: %(name)s başlığını PulseWatch kendisi ayarlar."
+
+#, python-format
+msgid "Line %(line)d: the value is too long."
+msgstr "Satır %(line)d: değer çok uzun."
+
+#, python-format
+msgid "At most %(count)d headers are allowed."
+msgstr "En fazla %(count)d başlık eklenebilir."
+
+msgid "Custom headers"
+msgstr "Özel başlıklar"
+
+msgid "One per line, e.g. \"Authorization: Bearer …\". Stored encrypted."
+msgstr ""
+"Her satıra bir tane, örn. \"Authorization: Bearer …\". Şifreli saklanır."
+
+msgid "Remove all custom headers"
+msgstr "Tüm özel başlıkları kaldır"
+
+msgid "The check fails when this text is missing (case-sensitive)."
+msgstr "Bu metin yoksa kontrol başarısız olur (büyük/küçük harf duyarlı)."
+
+msgid "Sent only with POST requests."
+msgstr "Yalnızca POST isteklerinde gönderilir."
+
+msgid "At least 30 seconds."
+msgstr "En az 30 saniye."
+
+#, python-format
+msgid ""
+"Currently set: %(names)s. Leave empty to keep them; anything entered here "
+"replaces them."
+msgstr ""
+"Şu an tanımlı: %(names)s. Korumak için boş bırakın; buraya yazılanlar mevcut "
+"başlıkların yerini alır."
+
+msgid "Only http:// and https:// URLs can be monitored."
+msgstr "Yalnızca http:// ve https:// adresleri izlenebilir."
+
+msgid "The timeout must be shorter than the interval."
+msgstr "Zaman aşımı, kontrol aralığından kısa olmalıdır."
+
+msgid "Either remove the headers or enter new ones, not both."
+msgstr "Başlıkları ya kaldırın ya da yenilerini girin, ikisini birden değil."
+
 msgid "HTTP(S)"
 msgstr "HTTP(S)"
 
@@ -137,6 +193,9 @@ msgstr "beklenen durum kodu"
 msgid "keyword"
 msgstr "anahtar kelime"
 
+msgid "custom headers"
+msgstr "özel başlıklar"
+
 msgid "host"
 msgstr "sunucu"
 
@@ -182,30 +241,184 @@ msgstr "Bu monitör türü için sunucu gereklidir."
 msgid "A port is required for TCP monitors."
 msgstr "TCP monitörleri için port gereklidir."
 
+#, python-format
+msgid "Monitor “%(name)s” created."
+msgstr "“%(name)s” monitörü oluşturuldu."
+
+#, python-format
+msgid "Monitor “%(name)s” saved."
+msgstr "“%(name)s” monitörü kaydedildi."
+
+#, python-format
+msgid "Monitor “%(name)s” deleted."
+msgstr "“%(name)s” monitörü silindi."
+
+msgid "This monitor type cannot be checked yet."
+msgstr "Bu monitör türü henüz kontrol edilemiyor."
+
+#, python-format
+msgid "Monitor “%(name)s” paused."
+msgstr "“%(name)s” monitörü duraklatıldı."
+
+#, python-format
+msgid "Monitor “%(name)s” resumed."
+msgstr "“%(name)s” monitörü devam ettirildi."
+
+msgid "Main"
+msgstr "Ana menü"
+
 msgid "Log out"
 msgstr "Çıkış yap"
 
-msgid "Dashboard"
-msgstr "Panel"
+msgid "Delete monitor"
+msgstr "Monitörü sil"
 
-msgid "Name"
-msgstr "Ad"
+#, python-format
+msgid "Delete “%(name)s”?"
+msgstr "“%(name)s” silinsin mi?"
+
+#, python-format
+msgid "Its %(counter)s check result is deleted too. This cannot be undone."
+msgid_plural ""
+"Its %(counter)s check results are deleted too. This cannot be undone."
+msgstr[0] ""
+"Monitörün %(counter)s kontrol sonucu da silinir. Bu işlem geri alınamaz."
+msgstr[1] ""
+"Monitörün %(counter)s kontrol sonucu da silinir. Bu işlem geri alınamaz."
+
+msgid "Delete"
+msgstr "Sil"
+
+msgid "Cancel"
+msgstr "İptal"
+
+msgid "Check now"
+msgstr "Şimdi kontrol et"
+
+msgid "Edit"
+msgstr "Düzenle"
+
+msgid "Pause"
+msgstr "Duraklat"
+
+msgid "Resume"
+msgstr "Devam ettir"
+
+msgid ""
+"This monitor is paused. Scheduled checks are off; “Check now” still works."
+msgstr ""
+"Bu monitör duraklatıldı. Zamanlanmış kontroller kapalı; “Şimdi kontrol et” "
+"yine çalışır."
 
 msgid "Type"
 msgstr "Tür"
 
-msgid "Status"
-msgstr "Durum"
+msgid "Expected status"
+msgstr "Beklenen durum kodu"
+
+msgid "Keyword"
+msgstr "Anahtar kelime"
+
+msgid "Interval"
+msgstr "Aralık"
+
+#, python-format
+msgid "%(seconds)s s"
+msgstr "%(seconds)s sn"
+
+msgid "Down after"
+msgstr "Kapalı sayılır"
+
+#, python-format
+msgid "%(counter)s failed check"
+msgid_plural "%(counter)s failed checks"
+msgstr[0] "%(counter)s başarısız kontrolden sonra"
+msgstr[1] "%(counter)s başarısız kontrolden sonra"
+
+msgid "None"
+msgstr "Yok"
+
+msgid "Edit monitor"
+msgstr "Monitörü düzenle"
+
+msgid "Add monitor"
+msgstr "Monitör ekle"
+
+msgid "What to check"
+msgstr "Neyi kontrol edelim"
+
+msgid "Schedule"
+msgstr "Zamanlama"
+
+msgid "Advanced: request options"
+msgstr "Gelişmiş: istek seçenekleri"
+
+msgid "Save"
+msgstr "Kaydet"
+
+msgid "Name"
+msgstr "Ad"
+
+msgid "Last check"
+msgstr "Son kontrol"
+
+msgid "Response"
+msgstr "Yanıt"
+
+msgid "Actions"
+msgstr "İşlemler"
 
 msgid "No monitors yet."
 msgstr "Henüz monitör yok."
 
-msgid ""
-"Monitors can be added from the admin panel for now. The monitor screens "
-"arrive in the next release."
-msgstr ""
-"Şimdilik monitörler yönetim panelinden eklenebilir. Monitör ekranları bir "
-"sonraki sürümde geliyor."
+msgid "Add a website or API and PulseWatch checks it for you."
+msgstr "Bir web sitesi veya API ekleyin, PulseWatch sizin için kontrol etsin."
+
+msgid "Add your first monitor"
+msgstr "İlk monitörünüzü ekleyin"
+
+msgid "Not checked yet"
+msgstr "Henüz kontrol edilmedi"
+
+msgid "Uptime (24 h)"
+msgstr "Erişilebilirlik (24 sa)"
+
+msgid "Avg. response (24 h)"
+msgstr "Ort. yanıt (24 sa)"
+
+msgid "Checks (24 h)"
+msgstr "Kontroller (24 sa)"
+
+msgid "Check history"
+msgstr "Kontrol geçmişi"
+
+msgid "Time"
+msgstr "Zaman"
+
+msgid "Result"
+msgstr "Sonuç"
+
+msgid "Status code"
+msgstr "Durum kodu"
+
+msgid "Detail"
+msgstr "Ayrıntı"
+
+msgid "Check history pages"
+msgstr "Kontrol geçmişi sayfaları"
+
+msgid "Newer"
+msgstr "Daha yeni"
+
+#, python-format
+msgid "Page %(number)s of %(total)s"
+msgstr "Sayfa %(number)s / %(total)s"
+
+msgid "Older"
+msgstr "Daha eski"
+
+msgid "No checks yet. Press “Check now” to run the first one."
+msgstr "Henüz kontrol yok. İlkini çalıştırmak için “Şimdi kontrol et”e basın."
 
 msgid "Language"
 msgstr "Dil"

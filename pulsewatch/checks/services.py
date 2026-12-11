@@ -38,6 +38,7 @@ def build_spec(monitor: Monitor) -> CheckSpec:
         url=monitor.url,
         user_agent=settings.PULSEWATCH_USER_AGENT,
         method=monitor.method,
+        headers=dict(monitor.headers or {}),
         body=monitor.body,
         expected_status=monitor.expected_status,
         keyword=monitor.keyword if monitor.type == Monitor.Type.KEYWORD else "",

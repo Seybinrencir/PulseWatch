@@ -9,6 +9,8 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from pulsewatch.core.fields import EncryptedJSONField
+
 MIN_INTERVAL_S = 30
 MAX_TIMEOUT_S = 60
 
@@ -50,6 +52,8 @@ class Monitor(models.Model):
         validators=[MinValueValidator(100), MaxValueValidator(599)],
     )
     keyword = models.CharField(_("keyword"), max_length=255, blank=True)
+    # {"Header-Name": "value"}; Fernet-encrypted because it often holds API keys.
+    headers = EncryptedJSONField(_("custom headers"), default=dict, blank=True)
 
     # TCP / SSL (v0.2)
     host = models.CharField(_("host"), max_length=255, blank=True)
@@ -127,3 +131,8 @@ class Monitor(models.Model):
             errors["port"] = _("A port is required for TCP monitors.")
         if errors:
             raise ValidationError(errors)
+
+    @property
+    def header_names(self) -> list[str]:
+        """Names of the custom headers; their values are secrets and stay out of the UI."""
+        return sorted(self.headers or {})
