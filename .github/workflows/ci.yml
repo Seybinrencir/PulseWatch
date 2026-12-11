@@ -25,6 +25,8 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy pulsewatch config
+      - name: Engine passes mypy --strict
+        run: uv run mypy --strict pulsewatch/engine
 
   translations:
     name: Translations
@@ -76,6 +78,8 @@ jobs:
           enable-cache: true
       - run: uv sync --locked
       - run: uv run pytest --cov --cov-report=term-missing
+      - name: Engine coverage is at least 80%
+        run: uv run coverage report --include="pulsewatch/engine/*" --fail-under=80
 
   docker:
     name: Docker build

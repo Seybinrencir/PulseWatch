@@ -10,6 +10,7 @@ dependencies = [
     "django>=5.2,<5.3",
     "django-environ>=0.12",
     "gunicorn>=23",
+    "httpx>=0.28",
     "psycopg[binary]>=3.2",
     "whitenoise>=6.8",
 ]
@@ -31,7 +32,8 @@ select = ["E", "W", "F", "I", "B", "UP", "DJ", "S", "SIM", "RUF"]
 ignore = ["RUF012"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S106"]
+# RUF001: Turkish text (dotless ı) in assertions. S104: "0.0.0.0" as test data.
+"tests/**" = ["S101", "S104", "S106", "RUF001"]
 "config/settings/dev.py" = ["S105"]
 
 [tool.pytest.ini_options]
@@ -46,6 +48,24 @@ plugins = ["mypy_django_plugin.main"]
 check_untyped_defs = true
 ignore_missing_imports = true
 exclude = ["migrations/"]
+
+# The engine is pure Python and must pass `mypy --strict` (AGENTS.md 5.1). mypy cannot
+# enable `strict` per module, so these are its per-module flags; CI also runs
+# `mypy --strict pulsewatch/engine` on its own.
+[[tool.mypy.overrides]]
+module = ["pulsewatch.engine", "pulsewatch.engine.*"]
+ignore_missing_imports = false
+disallow_any_generics = true
+disallow_subclassing_any = true
+disallow_untyped_calls = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_untyped_decorators = true
+warn_return_any = true
+warn_unused_ignores = true
+no_implicit_reexport = true
+strict_equality = true
+extra_checks = true
 
 [tool.django-stubs]
 django_settings_module = "config.settings.test"
@@ -63,5 +83,6 @@ dev = [
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "pytest-django>=4.14.0",
+    "respx>=0.22",
     "ruff>=0.17.7",
 ]

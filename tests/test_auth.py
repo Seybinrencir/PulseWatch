@@ -34,7 +34,7 @@ def test_password_toggle_is_translated(client):
 
     assert 'data-label-show="Göster"' in content
     assert 'data-label-hide="Gizle"' in content
-    assert 'aria-label="Parolayı göster"' in content  # noqa: RUF001 (Turkish dotless i)
+    assert 'aria-label="Parolayı göster"' in content
 
 
 def test_user_can_log_in_and_see_dashboard(client, user):
