@@ -1,18 +1,21 @@
-"""Run checks and store their results.
+"""Run checks, store their results and feed them to the incident state machine.
 
-`run_check` is synchronous for now: the "Check now" button calls it directly. In phase 3
-the Celery task `run_check` wraps it and the incident state machine evaluates the result.
+`run_check` is called by the Celery task of the same name (scheduled checks) and directly
+by the "Check now" button, so a manual check counts towards the thresholds too.
 """
 
 import logging
+from datetime import datetime
 
 import httpx
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 
 from pulsewatch.engine.http import run_http_check
 from pulsewatch.engine.netguard import NetPolicy, Resolver
 from pulsewatch.engine.types import CheckSpec
+from pulsewatch.incidents.services import STATE_FIELDS, evaluate
 from pulsewatch.monitors.models import Monitor
 
 from .models import CheckResult
@@ -49,13 +52,18 @@ def build_spec(monitor: Monitor) -> CheckSpec:
 def run_check(
     monitor: Monitor,
     *,
+    dispatched_at: datetime | None = None,
     resolver: Resolver | None = None,
     transport: httpx.BaseTransport | None = None,
-) -> CheckResult:
-    """Check `monitor` once, store the result and return it.
+) -> CheckResult | None:
+    """Check `monitor` once, store the result, update its state and return the result.
 
     The network call runs outside any transaction so a slow target never holds a
-    database lock. `resolver` and `transport` replace DNS and the network in tests.
+    database lock; storing the result and evaluating it happen in one transaction with
+    the monitor row locked. Returns None when nothing was stored: the monitor was
+    deleted meanwhile, or (for a scheduled check, `dispatched_at` set) it was already
+    checked after it was dispatched, which makes a redelivered task harmless.
+    `resolver` and `transport` replace DNS and the network in tests.
     """
     if monitor.type not in HTTP_TYPES:
         raise UnsupportedMonitorType(f"monitor type {monitor.type!r} cannot be checked yet")
@@ -65,18 +73,33 @@ def run_check(
         build_spec(monitor), net_policy(), resolver=resolver, transport=transport
     )
 
-    result = CheckResult.objects.create(
-        monitor=monitor,
-        checked_at=checked_at,
-        ok=outcome.ok,
-        status_code=outcome.status_code,
-        response_ms=outcome.response_ms,
-        error_type=outcome.error_type.value if outcome.error_type else "",
-        error_detail=outcome.error_detail,
-    )
-    # update() instead of save(): never overwrite an edit made while the check ran.
-    Monitor.objects.filter(pk=monitor.pk).update(last_checked_at=checked_at)
+    with transaction.atomic():
+        locked = Monitor.objects.select_for_update().only(*STATE_FIELDS).filter(pk=monitor.pk)
+        current = locked.first()
+        if current is None:
+            logger.info("Monitor %s was deleted during its check; result dropped", monitor.pk)
+            return None
+        if _already_checked(current, dispatched_at):
+            logger.info("Monitor %s was already checked since dispatch; skipped", monitor.pk)
+            return None
+
+        result = CheckResult.objects.create(
+            monitor_id=current.pk,
+            checked_at=checked_at,
+            ok=outcome.ok,
+            status_code=outcome.status_code,
+            response_ms=outcome.response_ms,
+            error_type=outcome.error_type.value if outcome.error_type else "",
+            error_detail=outcome.error_detail,
+        )
+        # update() instead of save(): never overwrite an edit made while the check ran.
+        Monitor.objects.filter(pk=current.pk).update(last_checked_at=checked_at)
+        evaluate(current, result)
+
     monitor.last_checked_at = checked_at
+    monitor.state = current.state
+    monitor.consecutive_failures = current.consecutive_failures
+    monitor.consecutive_successes = current.consecutive_successes
 
     # No URL in the log line: query strings can carry secrets.
     logger.info(
@@ -87,3 +110,11 @@ def run_check(
         outcome.response_ms,
     )
     return result
+
+
+def _already_checked(monitor: Monitor, dispatched_at: datetime | None) -> bool:
+    return (
+        dispatched_at is not None
+        and monitor.last_checked_at is not None
+        and monitor.last_checked_at >= dispatched_at
+    )

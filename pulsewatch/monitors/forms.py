@@ -151,5 +151,12 @@ class MonitorForm(forms.ModelForm):  # type: ignore[type-arg]
             soonest = timezone.now() + timedelta(seconds=monitor.interval_s)
             monitor.next_check_at = min(monitor.next_check_at, soonest)
         if commit:
-            monitor.save()
+            if monitor.pk is None:
+                monitor.save()
+            else:
+                # Only the edited fields: state, counters and last_checked_at belong to
+                # the check loop, which may have changed them while the form was open.
+                monitor.save(
+                    update_fields=[*self.Meta.fields, "headers", "next_check_at", "updated_at"]
+                )
         return monitor

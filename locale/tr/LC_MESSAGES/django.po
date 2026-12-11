@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PulseWatch\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 12:41+0000\n"
+"POT-Creation-Date: 2026-12-11 16:08+0000\n"
 "Language: tr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -86,6 +86,33 @@ msgstr "kontrol sonucu"
 msgid "check results"
 msgstr "kontrol sonuçları"
 
+msgid "Incidents"
+msgstr "Olaylar"
+
+msgid "started at"
+msgstr "başlangıç zamanı"
+
+msgid "detected at"
+msgstr "tespit zamanı"
+
+msgid "last failure at"
+msgstr "son hata zamanı"
+
+msgid "resolved at"
+msgstr "çözülme zamanı"
+
+msgid "cause"
+msgstr "neden"
+
+msgid "cause detail"
+msgstr "neden ayrıntısı"
+
+msgid "incident"
+msgstr "olay"
+
+msgid "incidents"
+msgstr "olaylar"
+
 msgid "Monitors"
 msgstr "Monitörler"
 
@@ -113,8 +140,7 @@ msgid "Custom headers"
 msgstr "Özel başlıklar"
 
 msgid "One per line, e.g. \"Authorization: Bearer …\". Stored encrypted."
-msgstr ""
-"Her satıra bir tane, örn. \"Authorization: Bearer …\". Şifreli saklanır."
+msgstr "Her satıra bir tane, örn. \"Authorization: Bearer …\". Şifreli saklanır."
 
 msgid "Remove all custom headers"
 msgstr "Tüm özel başlıkları kaldır"
@@ -267,6 +293,9 @@ msgstr "“%(name)s” monitörü devam ettirildi."
 msgid "Main"
 msgstr "Ana menü"
 
+msgid "Dashboard"
+msgstr "Pano"
+
 msgid "Log out"
 msgstr "Çıkış yap"
 
@@ -356,8 +385,26 @@ msgstr "Gelişmiş: istek seçenekleri"
 msgid "Save"
 msgstr "Kaydet"
 
+msgid "Open incidents"
+msgstr "Açık olaylar"
+
+msgid "Monitor"
+msgstr "Monitör"
+
+msgid "Cause"
+msgstr "Neden"
+
+msgid "Started"
+msgstr "Başlangıç"
+
+msgid "Duration"
+msgstr "Süre"
+
 msgid "Name"
 msgstr "Ad"
+
+msgid "Status"
+msgstr "Durum"
 
 msgid "Last check"
 msgstr "Son kontrol"
@@ -368,6 +415,12 @@ msgstr "Yanıt"
 msgid "Actions"
 msgstr "İşlemler"
 
+msgid "Recent incidents"
+msgstr "Son olaylar"
+
+msgid "Resolved"
+msgstr "Çözüldü"
+
 msgid "No monitors yet."
 msgstr "Henüz monitör yok."
 
@@ -376,6 +429,10 @@ msgstr "Bir web sitesi veya API ekleyin, PulseWatch sizin için kontrol etsin."
 
 msgid "Add your first monitor"
 msgstr "İlk monitörünüzü ekleyin"
+
+#, python-format
+msgid "%(duration)s (ongoing)"
+msgstr "%(duration)s (sürüyor)"
 
 msgid "Not checked yet"
 msgstr "Henüz kontrol edilmedi"
@@ -388,6 +445,9 @@ msgstr "Ort. yanıt (24 sa)"
 
 msgid "Checks (24 h)"
 msgstr "Kontroller (24 sa)"
+
+msgid "Ongoing"
+msgstr "Sürüyor"
 
 msgid "Check history"
 msgstr "Kontrol geçmişi"

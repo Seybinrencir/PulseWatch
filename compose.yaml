@@ -8,11 +8,46 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgres://pulsewatch:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/pulsewatch
+      REDIS_URL: redis://redis:6379/0
     ports:
       - "${PULSEWATCH_PORT:-8000}:8000"
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker:
+    image: ghcr.io/seybinrencir/pulsewatch:${PULSEWATCH_IMAGE_TAG:-latest}
+    command: ["worker"]
+    env_file: .env
+    environment: &backend-env
+      DATABASE_URL: postgres://pulsewatch:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/pulsewatch
+      REDIS_URL: redis://redis:6379/0
+    depends_on: &backend-deps
+      # web runs the migrations; it is healthy once they are done.
+      web:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "celery --app config inspect ping --destination celery@$$HOSTNAME --timeout 10"]
+      interval: 60s
+      timeout: 20s
+      start_period: 30s
+      retries: 3
+    restart: unless-stopped
+
+  beat:
+    image: ghcr.io/seybinrencir/pulsewatch:${PULSEWATCH_IMAGE_TAG:-latest}
+    command: ["beat"]
+    env_file: .env
+    environment: *backend-env
+    depends_on: *backend-deps
+    healthcheck:
+      # The image's healthcheck probes the web server; beat has none to offer.
+      disable: true
     restart: unless-stopped
 
   db:
@@ -30,6 +65,19 @@ services:
       retries: 10
     restart: unless-stopped
     # No published ports: the database is only reachable on the internal network.
+
+  redis:
+    image: redis:8-alpine
+    # Only a task queue: nothing worth persisting. A lost queue is refilled by the
+    # dispatcher within seconds.
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    # No published ports.
 
 volumes:
   pgdata:

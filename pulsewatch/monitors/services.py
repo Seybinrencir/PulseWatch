@@ -3,15 +3,17 @@
 from django.db import transaction
 from django.utils import timezone
 
+from pulsewatch.incidents.services import close_open_incident
+
 from .models import Monitor
 
 
 @transaction.atomic
 def pause_monitor(monitor: Monitor) -> None:
-    """Stop checking. In phase 3 this also closes an open incident (AGENTS.md 5.4)."""
-    Monitor.objects.select_for_update().filter(pk=monitor.pk).update(
-        is_active=False, state=Monitor.State.PAUSED
-    )
+    """Stop checking and close any open incident, without an "up" event (AGENTS.md 5.4)."""
+    list(Monitor.objects.select_for_update().filter(pk=monitor.pk).values_list("pk"))
+    Monitor.objects.filter(pk=monitor.pk).update(is_active=False, state=Monitor.State.PAUSED)
+    close_open_incident(monitor, timezone.now())
     monitor.is_active = False
     monitor.state = Monitor.State.PAUSED
 
