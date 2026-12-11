@@ -173,3 +173,15 @@ msgstr "Kullanıcı adı"
 
 msgid "Password"
 msgstr "Parola"
+
+msgid "Show"
+msgstr "Göster"
+
+msgid "Hide"
+msgstr "Gizle"
+
+msgid "Show password"
+msgstr "Parolayı göster"
+
+msgid "Hide password"
+msgstr "Parolayı gizle"

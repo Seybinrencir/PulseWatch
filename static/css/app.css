@@ -23,6 +23,11 @@ body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 label { display: block; margin: 1rem 0 0.25rem; font-weight: 600; }
 input[type="text"], input[type="password"] { width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 6px; font: inherit; }
 button { font: inherit; cursor: pointer; }
+.password-field { position: relative; }
+.password-field input { padding-right: 4.5rem; }
+.password-toggle { position: absolute; top: 50%; right: 0.35rem; transform: translateY(-50%); padding: 0.2rem 0.5rem; background: none; border: 0; border-radius: 4px; color: var(--accent); font-size: 0.85rem; }
+.password-toggle:hover { background: var(--bg); }
+.password-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .primary { margin-top: 1.5rem; width: 100%; padding: 0.6rem; background: var(--accent); color: #fff; border: 0; border-radius: 6px; }
 .link-button { background: none; border: 0; color: var(--accent); padding: 0; }
 .lang-switcher { display: flex; gap: 0.25rem; }
