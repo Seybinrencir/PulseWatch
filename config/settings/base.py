@@ -7,7 +7,10 @@ modules (`dev`, `prod`, `test`) import everything from here and override as need
 from pathlib import Path
 
 import environ
+from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext_lazy as _
+
+from pulsewatch.engine.netguard import parse_allowlist
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -24,6 +27,19 @@ CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 # Fernet key for encrypting secrets at rest (monitor headers, channel config).
 FERNET_KEY = env("FERNET_KEY", default="")
 
+PULSEWATCH_REPO_URL = "https://github.com/Seybinrencir/pulsewatch"
+PULSEWATCH_USER_AGENT = f"PulseWatch/{PULSEWATCH_VERSION} (+{PULSEWATCH_REPO_URL})"
+
+# Outbound request policy (netguard, AGENTS.md 5.3). Loopback, link-local and cloud
+# metadata addresses are always blocked; private networks only when allowed here.
+PULSEWATCH_ALLOW_PRIVATE_TARGETS = env.bool("PULSEWATCH_ALLOW_PRIVATE_TARGETS", default=False)
+try:
+    PULSEWATCH_TARGET_ALLOWLIST = parse_allowlist(env("PULSEWATCH_TARGET_ALLOWLIST", default=""))
+except ValueError as exc:
+    raise ImproperlyConfigured(
+        f"PULSEWATCH_TARGET_ALLOWLIST must be comma-separated IPs or CIDR ranges: {exc}"
+    ) from None
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -35,6 +51,7 @@ INSTALLED_APPS = [
     "pulsewatch.core",
     "pulsewatch.accounts",
     "pulsewatch.monitors",
+    "pulsewatch.checks",
 ]
 
 MIDDLEWARE = [
@@ -113,4 +130,11 @@ LOGGING = {
     "formatters": {"plain": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"}},
     "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
     "root": {"handlers": ["console"], "level": env("LOG_LEVEL", default="INFO")},
+    "loggers": {
+        # httpx logs every request URL at INFO, query string included; webhook and
+        # Telegram URLs carry secrets (AGENTS.md 5.6). Keep these at WARNING even when
+        # LOG_LEVEL is DEBUG.
+        "httpx": {"level": "WARNING"},
+        "httpcore": {"level": "WARNING"},
+    },
 }
