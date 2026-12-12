@@ -1,0 +1,27 @@
+# Security policy
+
+## Reporting a vulnerability
+
+Please do not open a public issue for a security problem.
+
+Use **Report a vulnerability** on the repository's [Security tab](https://github.com/Seybinrencir/pulsewatch/security). Only the maintainer can read the report. Describe what an attacker can do, how to reproduce it and which version you use. Do not include real bot tokens, passwords or your `.env`.
+
+PulseWatch is maintained by one person in their spare time. You can expect a first answer within a week. Once a fix is released, the problem is described in a public advisory, and you are credited if you want to be.
+
+## Supported versions
+
+Only the latest release gets security fixes.
+
+## What PulseWatch protects against
+
+- **Requests to internal addresses (SSRF).** Checks and notifications never reach loopback, link-local or cloud metadata addresses. Private networks are blocked unless you allow them in `.env`. Each redirect of a check is verified again; notifications do not follow redirects.
+- **Leaked database.** Custom monitor headers and channel settings (bot tokens, webhook URLs and secrets) are encrypted with `FERNET_KEY`. Passwords are stored as hashes.
+- **Password guessing.** After 5 failed logins for a username from one address, further attempts are refused for 5 minutes.
+- **Script injection.** A strict Content-Security-Policy allows no inline scripts and no other hosts.
+
+## What you need to take care of
+
+- Keep `.env` private and back it up separately from the database. Without `FERNET_KEY`, the encrypted settings cannot be recovered.
+- Use HTTPS if PulseWatch is reachable from the internet: put a reverse proxy in front of it and set `SECURE_COOKIES=true`, `CSRF_TRUSTED_ORIGINS` and `TRUSTED_PROXY_COUNT` in `.env`.
+- Everyone who can log in can make the server send requests. Only give accounts to people you trust, especially with `PULSEWATCH_ALLOW_PRIVATE_TARGETS=true`.
+- Install updates: `docker compose pull && docker compose up -d`.

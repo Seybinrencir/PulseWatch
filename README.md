@@ -5,11 +5,9 @@
 
 **Self-hosted uptime monitoring.** PulseWatch checks your websites and APIs at regular intervals and notifies you by email, webhook or Telegram when something goes down. It runs on your own server with a single `docker compose up -d`, and your data never leaves it.
 
-> **Status: early development (v0.1-beta).** Checks run in the background, incidents are tracked and notifications are sent; the published image is being built. See the [roadmap](#roadmap). Not ready for production use yet.
+> **Status:** v0.1, the first release. Monitoring and notifications work; expect changes before v1.0. See the [roadmap](#roadmap).
 
 ## Features
-
-Planned for **v0.1.0**:
 
 - HTTP(S) checks with status code and keyword matching
 - Automatic checks every 30 seconds or more, with incident tracking
@@ -21,7 +19,7 @@ Planned for **v0.1.0**:
 
 ## Quick start
 
-> The published image arrives with v0.1.0. Until then, use the [development setup](#development).
+You need a server with [Docker](https://docs.docker.com/engine/install/) and Docker Compose.
 
 ```bash
 mkdir pulsewatch && cd pulsewatch
@@ -33,7 +31,28 @@ docker compose up -d
 docker compose exec web python manage.py createsuperuser
 ```
 
-Open <http://localhost:8000> and log in.
+Open <http://localhost:8000>, log in and add your first monitor. On a server, put its name or address into `ALLOWED_HOSTS` in `.env` and run `docker compose up -d` again.
+
+**Update:** `docker compose pull && docker compose up -d`. Database changes are applied on start.
+
+**Back up** the database and keep a copy of `.env` somewhere else. Without its `FERNET_KEY`, stored bot tokens and other secrets cannot be read.
+
+```bash
+docker compose exec -T db pg_dump -U pulsewatch -Fc pulsewatch > pulsewatch.dump
+```
+
+### Behind a reverse proxy
+
+To serve PulseWatch over HTTPS, put Caddy, Nginx or similar in front of it and set this in `.env`:
+
+```bash
+ALLOWED_HOSTS=status.example.com
+CSRF_TRUSTED_ORIGINS=https://status.example.com
+SECURE_COOKIES=true
+TRUSTED_PROXY_COUNT=1
+```
+
+The proxy must pass the `Host` header on and set `X-Forwarded-For` and `X-Forwarded-Proto`. Caddy's `reverse_proxy` does this by itself.
 
 ## Configuration
 
@@ -46,6 +65,8 @@ All settings live in `.env`. See [`.env.example`](.env.example) for the full lis
 | `POSTGRES_PASSWORD` | Database password (generated) |
 | `ALLOWED_HOSTS` | Hostnames PulseWatch is served on |
 | `CSRF_TRUSTED_ORIGINS` | Full origins when served over HTTPS, e.g. `https://status.example.com` |
+| `SECURE_COOKIES` | Set to `true` when served over HTTPS |
+| `TRUSTED_PROXY_COUNT` | Number of reverse proxies in front of PulseWatch (default `0`) |
 | `PULSEWATCH_PORT` | Port published on the host (default `8000`) |
 | `CELERY_WORKER_CONCURRENCY` | Checks that can run at the same time (default `8`) |
 | `PULSEWATCH_RETENTION_DAYS` | Days to keep every single check result (default `30`); daily statistics are kept after that |
@@ -145,7 +166,7 @@ sh scripts/init-env.sh
 docker compose -f compose.yaml -f compose.dev.yaml up --build
 ```
 
-Contributor and coding-agent guidelines are in [AGENTS.md](AGENTS.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Architecture rules, also for coding agents, are in [AGENTS.md](AGENTS.md). Report security problems as described in [SECURITY.md](SECURITY.md).
 
 ## Roadmap
 
@@ -154,7 +175,7 @@ Contributor and coding-agent guidelines are in [AGENTS.md](AGENTS.md).
 | v0.0 | Project skeleton, Docker, CI, data model, i18n *(done)* |
 | v0.1-alpha | HTTP check engine with SSRF protection, monitor screens, "Check now" *(done)* |
 | v0.1-beta | Background checks (Celery), incidents, dashboard *(done)* |
-| v0.1.0 | Email, webhook and Telegram notifications, data retention, published image |
+| v0.1.0 | Email, webhook and Telegram notifications, data retention, published image *(done)* |
 | v0.2 | TCP and SSL expiry checks, Discord/Slack, status pages, charts |
 | v0.3 | Multiple users and roles, REST API, monitors as YAML, Prometheus `/metrics` |
 
