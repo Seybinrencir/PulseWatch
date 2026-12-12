@@ -54,6 +54,9 @@ RUN SECRET_KEY=build-only DATABASE_URL=sqlite:////tmp/build.sqlite3 \
 # ---- Runtime stage: no build tools, non-root user ----
 FROM python:3.14-slim
 
+# Nothing is installed at runtime; pip would only add its bundled, outdated libraries.
+RUN python -m pip uninstall --yes --quiet --root-user-action=ignore pip
+
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

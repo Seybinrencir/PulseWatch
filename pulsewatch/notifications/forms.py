@@ -17,8 +17,8 @@ from pulsewatch.monitors.models import Monitor
 from .models import NotificationChannel
 
 MAX_RECIPIENTS = 20
-_BOT_TOKEN = re.compile(r"\d+:[A-Za-z0-9_-]{20,}")
-_CHAT_ID = re.compile(r"-?\d+|@[A-Za-z][A-Za-z0-9_]{3,}")
+_BOT_TOKEN = re.compile(r"\d{1,20}:[A-Za-z0-9_-]{20,200}")
+_CHAT_ID = re.compile(r"-?\d{1,20}|@[A-Za-z][A-Za-z0-9_]{3,62}")
 
 
 def _secret_input() -> forms.PasswordInput:
