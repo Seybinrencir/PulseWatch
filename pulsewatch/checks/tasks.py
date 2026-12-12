@@ -1,4 +1,4 @@
-"""Celery tasks: the periodic dispatcher and one check per due monitor."""
+"""Celery tasks: the periodic dispatcher, one check per due monitor, nightly retention."""
 
 import logging
 from datetime import UTC, datetime
@@ -9,6 +9,7 @@ from pulsewatch.monitors.models import MAX_TIMEOUT_S, Monitor
 
 from . import services
 from .dispatcher import dispatch_due
+from .retention import run_retention
 
 logger = logging.getLogger(__name__)
 
@@ -45,3 +46,11 @@ def run_check(monitor_id: int, dispatched_at: float | None = None) -> None:
         logger.warning(
             "Monitor %s has type %r, which cannot be checked yet", monitor.pk, monitor.type
         )
+
+
+# Stays below Redis's one-hour visibility timeout, after which the task would be delivered
+# a second time. A run that is cut off continues the next night.
+@shared_task(acks_late=True, time_limit=50 * 60)
+def nightly_retention() -> None:
+    """Run by beat once a night: roll up finished days, delete old raw results."""
+    run_retention()

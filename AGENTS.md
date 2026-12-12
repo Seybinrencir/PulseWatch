@@ -54,7 +54,7 @@ pulsewatch/
 ├── scripts/             init-env.sh, backup.sh
 ├── compose.yaml  compose.dev.yaml  .env.example
 ├── pyproject.toml       ruff, pytest, mypy config
-├── .github/             workflows/ci.yml, release.yml, ISSUE_TEMPLATE/
+├── .github/             workflows/{ci,security,release}.yml, dependabot.yml, ISSUE_TEMPLATE/
 └── README.md  LICENSE  CONTRIBUTING.md  SECURITY.md  CHANGELOG.md
 ```
 
@@ -213,7 +213,8 @@ Run ruff, mypy and pytest before calling a task finished; if any is red, it is n
 
 - Commit messages follow Conventional Commits (`feat:`, `fix:`, `chore:` ...), in English. Versioning follows SemVer.
 - `ci.yml` (every PR): ruff → mypy → translation check → pytest → docker build. Nothing merges unless all are green.
-- `release.yml` (`v*` tag): multi-arch image → `ghcr.io/<user>/pulsewatch` (`<version>` + `latest`) → GitHub Release from CHANGELOG.
+- `security.yml` (every PR, weekly): pip-audit, Trivy, CodeQL. Bandit runs in `ci.yml`.
+- `release.yml` (`v*` tag): `scripts/release_notes.py` checks tag, version and changelog → CI → multi-arch image → `ghcr.io/<user>/pulsewatch` (`<version>` + `latest`) → GitHub Release from CHANGELOG.
 - Dependabot weekly, pre-commit (ruff).
 - Do not commit, push or tag unless the user explicitly asks.
 

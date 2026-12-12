@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Notifications" %} · PulseWatch{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+  <h1 class="text-2xl font-bold">{% translate "Notifications" %}</h1>
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="text-sm text-slate-500">{% translate "Add channel:" %}</span>
+    {% for kind, label in kinds %}
+      <a class="btn" href="{% url 'notifications:create' kind %}">+ {{ label }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+<div id="test-result" class="mb-6 empty:hidden" aria-live="polite"></div>
+
+{% if channels %}
+  <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-xs">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{% translate "Name" %}</th>
+          <th>{% translate "Status" %}</th>
+          <th>{% translate "Language" %}</th>
+          <th>{% translate "Monitors" %}</th>
+          <th><span class="sr-only">{% translate "Actions" %}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for channel in channels %}
+          <tr>
+            <td>
+              <a class="font-semibold text-slate-900 hover:text-blue-600" href="{% url 'notifications:edit' channel.pk %}">{{ channel.name }}</a>
+              <div class="text-xs text-slate-500">{{ channel.get_kind_display }}</div>
+            </td>
+            <td>{% if channel.is_active %}<span class="badge badge-up">{% translate "On" %}</span>{% else %}<span class="badge badge-paused">{% translate "Off" %}</span>{% endif %}</td>
+            <td>{{ channel.get_language_display }}</td>
+            <td>{{ channel.monitor_count }}</td>
+            <td class="whitespace-nowrap">
+              <div class="flex justify-end gap-2">
+                <form method="post" action="{% url 'notifications:test' channel.pk %}"
+                      hx-post="{% url 'notifications:test' channel.pk %}" hx-target="#test-result" hx-swap="innerHTML"
+                      hx-disabled-elt="find button">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm">{% translate "Send test notification" %}<span class="htmx-indicator" aria-hidden="true"> …</span></button>
+                </form>
+                <a class="btn btn-sm" href="{% url 'notifications:edit' channel.pk %}">{% translate "Edit" %}</a>
+                <a class="btn btn-sm btn-danger" href="{% url 'notifications:delete' channel.pk %}">{% translate "Delete" %}</a>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="card text-center">
+    <p class="font-medium">{% translate "No notification channels yet." %}</p>
+    <p class="mt-1 text-sm text-slate-500">{% translate "Add one to hear about it when a monitor goes down." %}</p>
+  </div>
+{% endif %}
+
+{% if deliveries %}
+  <section class="mt-8" aria-labelledby="deliveries-title">
+    <h2 id="deliveries-title" class="mb-3 text-lg font-semibold">{% translate "Recent notifications" %}</h2>
+    <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-xs">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{% translate "Time" %}</th>
+            <th>{% translate "Monitor" %}</th>
+            <th>{% translate "Event" %}</th>
+            <th>{% translate "Channel" %}</th>
+            <th>{% translate "Result" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for delivery in deliveries %}
+            <tr>
+              <td class="whitespace-nowrap">{% include "monitors/partials/time.html" with value=delivery.created_at %}</td>
+              <td><a class="hover:text-blue-600" href="{% url 'monitors:detail' delivery.incident.monitor_id %}">{{ delivery.incident.monitor.name }}</a></td>
+              <td><span class="badge badge-{{ delivery.event }}">{{ delivery.get_event_display }}</span></td>
+              <td>{{ delivery.channel.name }}</td>
+              <td>
+                {% if delivery.status == "sent" %}<span class="badge badge-up">{{ delivery.get_status_display }}</span>
+                {% elif delivery.status == "failed" %}<span class="badge badge-down">{{ delivery.get_status_display }}</span>
+                {% else %}<span class="badge">{{ delivery.get_status_display }}</span>{% endif %}
+                {% if delivery.last_error %}
+                  <div class="mt-1 text-xs text-slate-500">{{ delivery.last_error }}</div>
+                  {% if delivery.status == "pending" %}<div class="text-xs text-slate-500">{% translate "Next attempt:" %} {% include "monitors/partials/time.html" with value=delivery.next_attempt_at %}</div>{% endif %}
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endif %}
+{% endblock %}

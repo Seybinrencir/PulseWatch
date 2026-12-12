@@ -5,8 +5,8 @@
     DOWN --recover_threshold successes--> UP      (incident closed, "up" event)
     any --pause--> PAUSED                         (open incident closed, no event)
 
-Phase 4 writes one NotificationDelivery per linked channel for each returned
-`Transition`, inside the same transaction as the state change (AGENTS.md 5.5).
+The caller passes each returned `Transition` to `notifications.outbox.queue_transition`
+inside the same transaction as the state change (AGENTS.md 5.5).
 """
 
 import logging

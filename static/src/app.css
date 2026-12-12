@@ -102,6 +102,13 @@
   .field-label {
     @apply mb-1 block text-sm font-medium text-slate-700;
   }
+  /* Django's CheckboxSelectMultiple: <div><div><label><input> text</label></div>...</div> */
+  .checkbox-list > div {
+    @apply max-h-60 space-y-1 overflow-y-auto;
+  }
+  .checkbox-list label {
+    @apply flex items-center gap-2 text-sm text-slate-700;
+  }
   .has-error :is(input, select, textarea) {
     @apply border-red-500;
   }

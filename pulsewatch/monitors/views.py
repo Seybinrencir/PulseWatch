@@ -106,6 +106,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
 def monitor_detail(request: HttpRequest, pk: int) -> HttpResponse:
     monitor = _owned(request, pk)
     context = _results_context(request, monitor)
+    context["channels"] = monitor.channels.defer("config").order_by("name")  # type: ignore[attr-defined]
     if _is_htmx(request) and request.headers.get("HX-Target") == "results-section":
         return render(request, "monitors/partials/results_section.html", context)
     return render(request, "monitors/detail.html", context)
@@ -114,8 +115,7 @@ def monitor_detail(request: HttpRequest, pk: int) -> HttpResponse:
 @login_required
 @require_http_methods(["GET", "POST"])
 def monitor_create(request: HttpRequest) -> HttpResponse:
-    form = MonitorForm(request.POST or None)
-    form.instance.owner = request.user  # type: ignore[assignment]
+    form = MonitorForm(request.POST or None, owner=request.user)  # type: ignore[arg-type]
     if request.method == "POST" and form.is_valid():
         monitor = form.save()
         messages.success(request, _("Monitor “%(name)s” created.") % {"name": monitor.name})
@@ -127,7 +127,7 @@ def monitor_create(request: HttpRequest) -> HttpResponse:
 @require_http_methods(["GET", "POST"])
 def monitor_edit(request: HttpRequest, pk: int) -> HttpResponse:
     monitor = _owned(request, pk)
-    form = MonitorForm(request.POST or None, instance=monitor)
+    form = MonitorForm(request.POST or None, instance=monitor, owner=request.user)  # type: ignore[arg-type]
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, _("Monitor “%(name)s” saved.") % {"name": monitor.name})

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Delete channel" %} · PulseWatch{% endblock %}
+
+{% block content %}
+<section class="card mx-auto mt-8 max-w-md">
+  <h1 class="text-xl font-bold">{% translate "Delete channel" %}</h1>
+  <p class="mt-3">{% blocktranslate with name=channel.name %}Delete “{{ name }}”?{% endblocktranslate %}</p>
+  <p class="mt-1 text-sm text-slate-500">{% translate "Monitors stop notifying it, and its notification history is deleted. This cannot be undone." %}</p>
+  <form method="post" class="mt-6 flex flex-wrap gap-2">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-danger">{% translate "Delete" %}</button>
+    <a class="btn" href="{% url 'notifications:list' %}">{% translate "Cancel" %}</a>
+  </form>
+</section>
+{% endblock %}

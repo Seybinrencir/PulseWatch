@@ -5,10 +5,23 @@ so tests do not need GNU gettext installed. CI and the Docker image still compil
 Django's `compilemessages` to catch broken .po files.
 """
 
+import functools
 from pathlib import Path
 
+import httpx
 import polib
 import pytest
+import respx
+from django.core.cache import cache
+from django.utils import translation
+
+from pulsewatch.engine.netguard import guarded_request
+from pulsewatch.notifications.channels import base as channels_base
+from pulsewatch.notifications.models import NotificationChannel
+from tests.engine.conftest import PUBLIC_IP, FakeResolver, respond
+
+TELEGRAM_IP = "149.154.167.220"
+BOT_TOKEN = "123456789:AAExampleExampleExampleExample"
 
 LOCALE_DIR = Path(__file__).resolve().parent.parent / "locale"
 
@@ -18,6 +31,59 @@ def pytest_sessionstart(session: pytest.Session) -> None:
         polib.pofile(str(po_path)).save_as_mofile(str(po_path.with_suffix(".mo")))
 
 
+@pytest.fixture(autouse=True)
+def reset_process_state():
+    """The active language and the cache (login failures) outlive a test otherwise."""
+    yield
+    translation.deactivate()
+    cache.clear()
+
+
 @pytest.fixture
 def user(django_user_model):
     return django_user_model.objects.create_user(username="alice", password="s3cret-pass")
+
+
+@pytest.fixture
+def notification_network(monkeypatch):
+    """Send notification requests through netguard into a respx router, never the network.
+
+    Routes are written against the resolved IP, see tests/engine/conftest.py.
+    """
+    resolver = FakeResolver()
+    resolver.add("api.telegram.org", TELEGRAM_IP)
+    resolver.add("hooks.example.com", PUBLIC_IP)
+    resolver.add("nas.lan", "192.168.1.20")
+    router = respx.Router(assert_all_called=False)
+    monkeypatch.setattr(
+        channels_base,
+        "guarded_request",
+        functools.partial(
+            guarded_request, resolver=resolver, transport=httpx.MockTransport(router.handler)
+        ),
+    )
+    return router
+
+
+@pytest.fixture
+def telegram_api(notification_network):
+    """The mocked sendMessage endpoint; answers 200 unless a test says otherwise."""
+    url = f"https://{TELEGRAM_IP}/bot{BOT_TOKEN}/sendMessage"
+    return notification_network.post(url).mock(side_effect=respond(200, '{"ok": true}'))
+
+
+@pytest.fixture
+def make_channel(user):
+    configs = {
+        "email": {"recipients": ["ops@example.com"]},
+        "webhook": {"url": "https://hooks.example.com/in"},
+        "telegram": {"bot_token": BOT_TOKEN, "chat_id": "-100123"},
+    }
+
+    def _make(kind="telegram", *, monitors=(), **kwargs):
+        fields = {"owner": user, "name": f"My {kind}", "config": configs[kind], **kwargs}
+        channel = NotificationChannel.objects.create(kind=kind, **fields)
+        channel.monitors.set(monitors)
+        return channel
+
+    return _make

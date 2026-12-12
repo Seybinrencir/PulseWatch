@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% if channel %}{% translate "Edit channel" %}{% else %}{% translate "Add channel" %}{% endif %} · PulseWatch{% endblock %}
+
+{% block content %}
+<p class="mb-3 text-sm"><a class="text-blue-600 hover:underline" href="{% url 'notifications:list' %}">← {% translate "Notifications" %}</a></p>
+<h1 class="mb-6 text-2xl font-bold">{% if channel %}{% translate "Edit channel" %}{% else %}{% translate "Add channel" %}{% endif %} · {{ form.kind.label }}</h1>
+
+{% if form.kind == "telegram" and not channel %}
+  <div class="alert mb-6 max-w-2xl">
+    <p class="font-semibold">{% translate "Setting up Telegram" %}</p>
+    <ol class="mt-2 list-decimal space-y-1 pl-5">
+      <li>{% translate "In Telegram, open @BotFather, send /newbot and copy the bot token it gives you." %}</li>
+      <li>{% translate "Send any message to your new bot, or add the bot to your group." %}</li>
+      <li>{% translate "Open this address in your browser, with your own token in it. Your chat ID is the “id” number inside “chat”:" %}<br><code class="font-mono text-xs break-all">https://api.telegram.org/bot<b>TOKEN</b>/getUpdates</code></li>
+      <li>{% translate "Enter both below, save, then press “Send test notification”." %}</li>
+    </ol>
+  </div>
+{% endif %}
+
+<form method="post" class="card max-w-2xl space-y-8" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}
+    <div class="alert alert-error" role="alert">{{ form.non_field_errors|join:" " }}</div>
+  {% endif %}
+
+  <div class="space-y-4">
+    {% include "partials/field.html" with field=form.name %}
+    {% for field in form.config_fields %}
+      {% include "partials/field.html" %}
+    {% endfor %}
+    {% include "partials/field.html" with field=form.language %}
+    {% include "partials/field.html" with field=form.is_active %}
+  </div>
+
+  {% translate "No monitors yet." as no_monitors %}
+  {% include "partials/checkbox_list.html" with field=form.monitors empty=no_monitors %}
+
+  <div class="flex flex-wrap gap-2">
+    <button type="submit" class="btn btn-primary">{% if channel %}{% translate "Save" %}{% else %}{% translate "Add channel" %}{% endif %}</button>
+    <a class="btn" href="{% url 'notifications:list' %}">{% translate "Cancel" %}</a>
+  </div>
+</form>
+{% endblock %}

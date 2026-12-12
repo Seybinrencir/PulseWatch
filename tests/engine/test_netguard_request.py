@@ -158,6 +158,25 @@ def test_follows_relative_redirect(dns, router, transport):
     assert result.redirects == 1
 
 
+def test_redirects_can_be_returned_instead_of_followed(dns, router, transport):
+    url = f"https://{PUBLIC_IP}/"
+    router.post(url).mock(side_effect=respond(302, headers={"location": "/next"}))
+
+    result = guarded_request(
+        "POST",
+        "https://example.com/",
+        policy=NetPolicy(),
+        timeout_s=5,
+        content=b"{}",
+        max_redirects=0,
+        resolver=dns,
+        transport=transport,
+    )
+
+    assert result.status_code == 302
+    assert result.redirects == 0
+
+
 def test_every_redirect_hop_is_checked(dns, router, transport):
     router.get(f"https://{PUBLIC_IP}/").mock(
         side_effect=respond(302, headers={"Location": "http://169.254.169.254/latest/meta-data"})
