@@ -1,3 +1,7 @@
+# django-stubs generics such as models.Field[Any, Any] exist only for mypy; annotations
+# must stay unevaluated or the import fails on Python < 3.14.
+from __future__ import annotations
+
 import re
 from datetime import timedelta
 from typing import Any
