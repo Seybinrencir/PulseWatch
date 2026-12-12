@@ -12,6 +12,7 @@ import httpx
 import polib
 import pytest
 import respx
+from django.core.cache import cache
 from django.utils import translation
 
 from pulsewatch.engine.netguard import guarded_request
@@ -31,10 +32,11 @@ def pytest_sessionstart(session: pytest.Session) -> None:
 
 
 @pytest.fixture(autouse=True)
-def reset_language():
-    """The test client leaves the last request's language active for the next test."""
+def reset_process_state():
+    """The active language and the cache (login failures) outlive a test otherwise."""
     yield
     translation.deactivate()
+    cache.clear()
 
 
 @pytest.fixture
