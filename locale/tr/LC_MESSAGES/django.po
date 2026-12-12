@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PulseWatch\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-12 13:00+0000\n"
+"POT-Creation-Date: 2026-12-12 15:14+0000\n"
 "Language: tr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -85,6 +85,27 @@ msgstr "kontrol sonucu"
 
 msgid "check results"
 msgstr "kontrol sonuçları"
+
+msgid "day"
+msgstr "gün"
+
+msgid "checks"
+msgstr "kontroller"
+
+msgid "successful checks"
+msgstr "başarılı kontroller"
+
+msgid "average response time (ms)"
+msgstr "ortalama yanıt süresi (ms)"
+
+msgid "95th percentile response time (ms)"
+msgstr "95. yüzdelik yanıt süresi (ms)"
+
+msgid "daily statistic"
+msgstr "günlük istatistik"
+
+msgid "daily statistics"
+msgstr "günlük istatistikler"
 
 msgid "Incidents"
 msgstr "Olaylar"

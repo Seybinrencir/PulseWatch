@@ -190,13 +190,15 @@ def test_run_check_task_skips_unsupported_types(user, caplog):
 # ---- configuration -----------------------------------------------------------------
 
 
-def test_beat_runs_only_the_two_dispatchers_every_five_seconds():
-    schedule = settings.CELERY_BEAT_SCHEDULE
-    assert {entry["task"] for entry in schedule.values()} == {
-        "pulsewatch.checks.tasks.dispatch_due_checks",
-        "pulsewatch.notifications.tasks.dispatch_due_deliveries",
+def test_beat_runs_the_dispatchers_every_five_seconds_and_nothing_per_monitor():
+    schedule = {
+        entry["task"]: entry["schedule"] for entry in settings.CELERY_BEAT_SCHEDULE.values()
     }
-    assert all(entry["schedule"] == 5.0 for entry in schedule.values())
+    assert schedule.pop("pulsewatch.checks.tasks.nightly_retention")
+    assert schedule == {
+        "pulsewatch.checks.tasks.dispatch_due_checks": 5.0,
+        "pulsewatch.notifications.tasks.dispatch_due_deliveries": 5.0,
+    }
 
 
 def test_tasks_are_registered_with_acks_late():

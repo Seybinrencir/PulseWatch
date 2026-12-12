@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 
 import environ
+from celery.schedules import crontab
 from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext_lazy as _
 
@@ -153,7 +154,17 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": float(DISPATCH_INTERVAL_S),
         "options": {"expires": float(DISPATCH_INTERVAL_S)},
     },
+    "nightly-retention": {
+        "task": "pulsewatch.checks.tasks.nightly_retention",
+        # In TIME_ZONE. Checks that started just before midnight are stored by then.
+        "schedule": crontab(hour="0", minute="15"),
+    },
 }
+
+# Raw check results are kept this many days; daily statistics stay (AGENTS.md 5.7).
+PULSEWATCH_RETENTION_DAYS = env.int("PULSEWATCH_RETENTION_DAYS", default=30)
+if PULSEWATCH_RETENTION_DAYS < 1:
+    raise ImproperlyConfigured("PULSEWATCH_RETENTION_DAYS must be at least 1.")
 
 # SMTP server for email channels. Without EMAIL_HOST, email channels report an error.
 EMAIL_HOST = env("EMAIL_HOST", default="")

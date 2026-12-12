@@ -5,7 +5,7 @@
 
 **Self-hosted uptime monitoring.** PulseWatch checks your websites and APIs at regular intervals and notifies you by email, webhook or Telegram when something goes down. It runs on your own server with a single `docker compose up -d`, and your data never leaves it.
 
-> **Status: early development (v0.1-beta).** Checks run in the background, incidents are tracked and notifications are sent; data retention and the published image are being built. See the [roadmap](#roadmap). Not ready for production use yet.
+> **Status: early development (v0.1-beta).** Checks run in the background, incidents are tracked and notifications are sent; the published image is being built. See the [roadmap](#roadmap). Not ready for production use yet.
 
 ## Features
 
@@ -48,6 +48,7 @@ All settings live in `.env`. See [`.env.example`](.env.example) for the full lis
 | `CSRF_TRUSTED_ORIGINS` | Full origins when served over HTTPS, e.g. `https://status.example.com` |
 | `PULSEWATCH_PORT` | Port published on the host (default `8000`) |
 | `CELERY_WORKER_CONCURRENCY` | Checks that can run at the same time (default `8`) |
+| `PULSEWATCH_RETENTION_DAYS` | Days to keep every single check result (default `30`); daily statistics are kept after that |
 | `EMAIL_HOST`, `EMAIL_PORT`, ... | Mail server for email notifications, see [below](#email) |
 
 ## Notifications

@@ -27,6 +27,8 @@ All notable changes to this project are documented here. The format follows
 - Notifications by email, signed webhook and Telegram when a monitor goes down or recovers,
   in English or Turkish per channel. Messages are queued in the database together with the
   state change and retried up to 5 times; "Send test notification" checks a channel.
+- Data retention: every night each finished day is summed up into daily statistics, and raw
+  check results older than `PULSEWATCH_RETENTION_DAYS` (default 30) are deleted.
 
 ### Fixed
 

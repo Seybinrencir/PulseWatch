@@ -46,3 +46,33 @@ class CheckResult(models.Model):
     def __str__(self) -> str:
         outcome = "ok" if self.ok else (self.error_type or "failed")
         return f"{self.monitor_id} @ {self.checked_at:%Y-%m-%d %H:%M:%S}: {outcome}"
+
+
+class DailyStat(models.Model):
+    """One monitor's checks on one day (in TIME_ZONE), kept after the raw rows are gone."""
+
+    monitor = models.ForeignKey(
+        "monitors.Monitor",
+        on_delete=models.CASCADE,
+        related_name="daily_stats",
+        verbose_name=_("monitor"),
+    )
+    day = models.DateField(_("day"))
+    total = models.PositiveIntegerField(_("checks"))
+    ok_count = models.PositiveIntegerField(_("successful checks"))
+    # Successful checks only; empty when there were none.
+    avg_ms = models.PositiveIntegerField(_("average response time (ms)"), null=True, blank=True)
+    p95_ms = models.PositiveIntegerField(
+        _("95th percentile response time (ms)"), null=True, blank=True
+    )
+
+    class Meta:
+        verbose_name = _("daily statistic")
+        verbose_name_plural = _("daily statistics")
+        ordering = ["-day"]
+        constraints = [
+            models.UniqueConstraint(fields=["monitor", "day"], name="dailystat_monitor_day"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.monitor_id} on {self.day}: {self.ok_count}/{self.total}"
