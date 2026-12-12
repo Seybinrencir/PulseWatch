@@ -1,5 +1,5 @@
 #!/bin/sh
-# One image, several roles: web (default), worker and beat (v0.1-beta), manage.
+# One image, several roles: web (default), worker, beat, manage.
 set -eu
 
 role="${1:-web}"
@@ -18,9 +18,16 @@ case "$role" in
       --no-control-socket \
       --forwarded-allow-ips "${FORWARDED_ALLOW_IPS:-127.0.0.1}"
     ;;
-  worker|beat)
-    echo "The '$role' role is not available yet; it arrives in v0.1-beta." >&2
-    exit 1
+  worker)
+    python manage.py wait_for_db
+    # Pool and concurrency come from settings (CELERY_WORKER_CONCURRENCY in .env).
+    exec celery --app config worker --loglevel INFO --without-mingle --without-gossip
+    ;;
+  beat)
+    python manage.py wait_for_db
+    # Only one beat may run. Its schedule file is disposable: the dispatcher keeps no
+    # state there (Monitor.next_check_at is the source of truth).
+    exec celery --app config beat --loglevel INFO --schedule /tmp/celerybeat-schedule
     ;;
   manage)
     shift

@@ -1,0 +1,107 @@
+{% load i18n %}
+{# Refreshes itself so checks run by the workers show up without a reload. #}
+<div id="dashboard" hx-get="{% url 'home' %}" hx-trigger="every 30s" hx-swap="outerHTML">
+{% if monitors %}
+  <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+    <div class="card p-4">
+      <div class="text-xs text-slate-500">{% translate "Up" %}</div>
+      <div class="mt-1 text-2xl font-bold text-green-700">{{ counts.up }}</div>
+    </div>
+    <div class="card p-4">
+      <div class="text-xs text-slate-500">{% translate "Down" %}</div>
+      <div class="mt-1 text-2xl font-bold {% if counts.down %}text-red-700{% endif %}">{{ counts.down }}</div>
+    </div>
+    <div class="card p-4">
+      <div class="text-xs text-slate-500">{% translate "Unknown" %}</div>
+      <div class="mt-1 text-2xl font-bold">{{ counts.unknown }}</div>
+    </div>
+    <div class="card p-4">
+      <div class="text-xs text-slate-500">{% translate "Paused" %}</div>
+      <div class="mt-1 text-2xl font-bold">{{ counts.paused }}</div>
+    </div>
+  </div>
+
+  {% if open_incidents %}
+    <section class="mt-8" aria-labelledby="open-incidents-title">
+      <h2 id="open-incidents-title" class="mb-3 text-lg font-semibold">{% translate "Open incidents" %}</h2>
+      <div class="overflow-x-auto rounded-lg border border-red-200 bg-white shadow-xs">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>{% translate "Monitor" %}</th>
+              <th>{% translate "Cause" %}</th>
+              <th>{% translate "Started" %}</th>
+              <th>{% translate "Duration" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for incident in open_incidents %}
+              <tr>
+                <td><a class="font-semibold text-slate-900 hover:text-blue-600" href="{% url 'monitors:detail' incident.monitor_id %}">{{ incident.monitor.name }}</a></td>
+                <td><span class="badge badge-down" title="{{ incident.cause_detail }}">{{ incident.get_cause_display }}</span></td>
+                <td class="whitespace-nowrap">{% include "monitors/partials/time.html" with value=incident.started_at %}</td>
+                <td class="whitespace-nowrap">{% include "monitors/partials/incident_duration.html" %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
+
+  <h2 class="mt-8 mb-3 text-lg font-semibold">{% translate "Monitors" %}</h2>
+  <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-xs">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{% translate "Name" %}</th>
+          <th>{% translate "Status" %}</th>
+          <th>{% translate "Last check" %}</th>
+          <th>{% translate "Response" %}</th>
+          <th>{% translate "Interval" %}</th>
+          <th><span class="sr-only">{% translate "Actions" %}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for monitor in monitors %}
+          {% include "monitors/partials/monitor_row.html" %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if recent_incidents %}
+    <section class="mt-8" aria-labelledby="recent-incidents-title">
+      <h2 id="recent-incidents-title" class="mb-3 text-lg font-semibold">{% translate "Recent incidents" %}</h2>
+      <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-xs">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>{% translate "Monitor" %}</th>
+              <th>{% translate "Cause" %}</th>
+              <th>{% translate "Resolved" %}</th>
+              <th>{% translate "Duration" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for incident in recent_incidents %}
+              <tr>
+                <td><a class="font-semibold text-slate-900 hover:text-blue-600" href="{% url 'monitors:detail' incident.monitor_id %}">{{ incident.monitor.name }}</a></td>
+                <td><span class="badge" title="{{ incident.cause_detail }}">{{ incident.get_cause_display }}</span></td>
+                <td class="whitespace-nowrap">{% include "monitors/partials/time.html" with value=incident.resolved_at %}</td>
+                <td class="whitespace-nowrap">{% include "monitors/partials/incident_duration.html" %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
+{% else %}
+  <div class="card text-center">
+    <p class="font-medium">{% translate "No monitors yet." %}</p>
+    <p class="mt-1 text-sm text-slate-500">{% translate "Add a website or API and PulseWatch checks it for you." %}</p>
+    <a class="btn btn-primary mt-4" href="{% url 'monitors:create' %}">{% translate "Add your first monitor" %}</a>
+  </div>
+{% endif %}
+</div>

@@ -43,7 +43,7 @@ def test_saved_preference_beats_browser_language(client, user):
     response = client.get("/", headers={"accept-language": "en"})
 
     assert response["Content-Language"] == "tr"
-    assert "Monitörler" in response.content.decode()
+    assert "Pano" in response.content.decode()
 
 
 def test_unknown_language_is_ignored(client, user):

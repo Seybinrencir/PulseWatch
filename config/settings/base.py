@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "pulsewatch.accounts",
     "pulsewatch.monitors",
     "pulsewatch.checks",
+    "pulsewatch.incidents",
 ]
 
 MIDDLEWARE = [
@@ -124,6 +125,29 @@ STORAGES = {
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
 }
 
+# Celery (AGENTS.md 5.2). Redis is only the queue: tasks keep no results, and a lost
+# queue just means the dispatcher re-enqueues due monitors on its next run.
+DISPATCH_INTERVAL_S = 5
+DISPATCH_BATCH_SIZE = 200
+CELERY_BROKER_URL = env("REDIS_URL", default="redis://localhost:6379/0")
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_TASK_ACKS_LATE = True
+CELERY_TASK_REJECT_ON_WORKER_LOST = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_WORKER_POOL = "prefork"
+CELERY_WORKER_CONCURRENCY = env.int("CELERY_WORKER_CONCURRENCY", default=8)
+CELERY_WORKER_HIJACK_ROOT_LOGGER = False
+CELERY_BEAT_SCHEDULE = {
+    "dispatch-due-checks": {
+        "task": "pulsewatch.checks.tasks.dispatch_due_checks",
+        "schedule": float(DISPATCH_INTERVAL_S),
+        # A dispatch that waited longer than one period is stale: the next one covers it.
+        "options": {"expires": float(DISPATCH_INTERVAL_S)},
+    },
+}
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -136,5 +160,9 @@ LOGGING = {
         # LOG_LEVEL is DEBUG.
         "httpx": {"level": "WARNING"},
         "httpcore": {"level": "WARNING"},
+        # Celery logs "received" and "succeeded" for every task: two lines every 5 s for
+        # the dispatcher alone. Failures are still logged at ERROR.
+        "celery.app.trace": {"level": "WARNING"},
+        "celery.worker.strategy": {"level": "WARNING"},
     },
 }

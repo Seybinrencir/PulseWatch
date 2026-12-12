@@ -17,7 +17,7 @@
         <a class="font-bold text-slate-900" href="{% url 'home' %}">PulseWatch</a>
         {% if user.is_authenticated %}
           <nav aria-label="{% translate 'Main' %}">
-            <a class="text-sm font-medium text-slate-600 hover:text-slate-900" href="{% url 'home' %}">{% translate "Monitors" %}</a>
+            <a class="text-sm font-medium text-slate-600 hover:text-slate-900" href="{% url 'home' %}">{% translate "Dashboard" %}</a>
           </nav>
         {% endif %}
       </div>

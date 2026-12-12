@@ -1,0 +1,1 @@
+{% load i18n %}{% if incident.resolved_at %}{{ incident.started_at|timesince:incident.resolved_at }}{% else %}{% blocktranslate with duration=incident.started_at|timesince %}{{ duration }} (ongoing){% endblocktranslate %}{% endif %}

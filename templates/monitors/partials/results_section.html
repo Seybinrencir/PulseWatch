@@ -1,6 +1,10 @@
 {% load i18n %}
 <section id="results-section" class="mt-6" aria-live="polite">
-  <div class="grid gap-4 sm:grid-cols-3">
+  <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+    <div class="card p-4">
+      <div class="text-xs text-slate-500">{% translate "Status" %}</div>
+      <div class="mt-2">{% include "monitors/partials/state_badge.html" %}</div>
+    </div>
     <div class="card p-4">
       <div class="text-xs text-slate-500">{% translate "Uptime (24 h)" %}</div>
       <div class="mt-1 text-2xl font-bold">{% if stats.uptime is not None %}{{ stats.uptime|floatformat:2 }}%{% else %}—{% endif %}</div>
@@ -14,6 +18,32 @@
       <div class="mt-1 text-2xl font-bold">{{ stats.total }}</div>
     </div>
   </div>
+
+  {% if incidents %}
+    <h2 class="mt-8 mb-3 text-lg font-semibold">{% translate "Incidents" %}</h2>
+    <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-xs">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{% translate "Started" %}</th>
+            <th>{% translate "Resolved" %}</th>
+            <th>{% translate "Duration" %}</th>
+            <th>{% translate "Cause" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for incident in incidents %}
+            <tr>
+              <td class="whitespace-nowrap">{% include "monitors/partials/time.html" with value=incident.started_at %}</td>
+              <td class="whitespace-nowrap">{% if incident.resolved_at %}{% include "monitors/partials/time.html" with value=incident.resolved_at %}{% else %}<span class="badge badge-down">{% translate "Ongoing" %}</span>{% endif %}</td>
+              <td class="whitespace-nowrap">{% include "monitors/partials/incident_duration.html" %}</td>
+              <td><span class="badge{% if not incident.resolved_at %} badge-down{% endif %}">{{ incident.get_cause_display }}</span> <span class="text-xs text-slate-500">{{ incident.cause_detail }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
 
   <h2 class="mt-8 mb-3 text-lg font-semibold">{% translate "Check history" %}</h2>
   {% if page.object_list %}

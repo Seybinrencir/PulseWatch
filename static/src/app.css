@@ -64,6 +64,9 @@
   .badge-down {
     @apply bg-red-100 text-red-800;
   }
+  .badge-unknown {
+    @apply bg-slate-100 text-slate-700;
+  }
   .badge-paused {
     @apply bg-amber-100 text-amber-800;
   }

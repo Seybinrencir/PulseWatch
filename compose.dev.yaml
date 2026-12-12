@@ -11,6 +11,12 @@ services:
       context: .
       dockerfile: docker/Dockerfile
 
+  worker:
+    image: pulsewatch:dev
+
+  beat:
+    image: pulsewatch:dev
+
   css: &css
     profiles: ["css"]
     build:

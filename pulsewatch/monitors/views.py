@@ -19,12 +19,14 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from pulsewatch.checks.models import CheckResult
 from pulsewatch.checks.services import UnsupportedMonitorType, run_check
+from pulsewatch.incidents.models import Incident
 
 from .forms import MonitorForm
 from .models import Monitor
 from .services import pause_monitor, resume_monitor
 
 RESULTS_PER_PAGE = 25
+RECENT_INCIDENTS = 10
 # "Check now" is ignored when the last check is younger than this.
 CHECK_NOW_COOLDOWN = timedelta(seconds=5)
 
@@ -74,13 +76,30 @@ def _results_context(request: HttpRequest, monitor: Monitor) -> dict[str, Any]:
         "monitor": monitor,
         "page": _results_page(request, monitor),
         "stats": _stats(monitor),
+        "incidents": monitor.incidents.order_by("-started_at")[:RECENT_INCIDENTS],  # type: ignore[attr-defined]
     }
 
 
 @login_required
-def monitor_list(request: HttpRequest) -> HttpResponse:
+def dashboard(request: HttpRequest) -> HttpResponse:
+    """Home page: state summary, open and recent incidents, every monitor."""
     monitors = _with_last_result(Monitor.objects.filter(owner_id=request.user.pk).order_by("name"))
-    return render(request, "monitors/list.html", {"monitors": monitors})
+    counts = {state: 0 for state in Monitor.State.values}
+    for monitor in monitors:
+        counts[monitor.state] += 1
+    incidents = Incident.objects.filter(monitor__owner_id=request.user.pk).select_related("monitor")
+    context = {
+        "monitors": monitors,
+        "counts": counts,
+        "open_incidents": incidents.filter(resolved_at__isnull=True).order_by("-started_at"),
+        "recent_incidents": incidents.filter(resolved_at__isnull=False).order_by("-resolved_at")[
+            :RECENT_INCIDENTS
+        ],
+    }
+    # The page polls itself (hx-trigger="every 30s") to show what the workers did.
+    if _is_htmx(request) and request.headers.get("HX-Target") == "dashboard":
+        return render(request, "monitors/partials/dashboard.html", context)
+    return render(request, "monitors/list.html", context)
 
 
 @login_required

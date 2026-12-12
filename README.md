@@ -5,7 +5,7 @@
 
 **Self-hosted uptime monitoring.** PulseWatch checks your websites and APIs at regular intervals and notifies you by email, webhook or Telegram when something goes down. It runs on your own server with a single `docker compose up -d`, and your data never leaves it.
 
-> **Status: early development (v0.0).** The project skeleton is in place; monitoring and notifications are being built. See the [roadmap](#roadmap). Not ready for production use yet.
+> **Status: early development (v0.1-beta).** Checks run in the background and incidents are tracked; notifications are being built. See the [roadmap](#roadmap). Not ready for production use yet.
 
 ## Features
 
@@ -47,6 +47,7 @@ All settings live in `.env`. See [`.env.example`](.env.example) for the full lis
 | `ALLOWED_HOSTS` | Hostnames PulseWatch is served on |
 | `CSRF_TRUSTED_ORIGINS` | Full origins when served over HTTPS, e.g. `https://status.example.com` |
 | `PULSEWATCH_PORT` | Port published on the host (default `8000`) |
+| `CELERY_WORKER_CONCURRENCY` | Checks that can run at the same time (default `8`) |
 
 ## Language
 
@@ -72,7 +73,15 @@ uv run ruff check . && uv run ruff format .
 uv run mypy pulsewatch config
 ```
 
-Run the full stack (PostgreSQL included) from source:
+Scheduled checks need Redis, a Celery worker and beat. Without them only "Check now" runs checks.
+
+```bash
+docker run -d --name pulsewatch-redis -p 127.0.0.1:6379:6379 redis:8-alpine
+uv run celery --app config worker --loglevel INFO   # add --pool solo on Windows
+uv run celery --app config beat --loglevel INFO
+```
+
+Run the full stack (PostgreSQL, Redis, worker and beat included) from source:
 
 ```bash
 sh scripts/init-env.sh
@@ -85,9 +94,9 @@ Contributor and coding-agent guidelines are in [AGENTS.md](AGENTS.md).
 
 | Version | Scope |
 | --- | --- |
-| v0.0 | Project skeleton, Docker, CI, data model, i18n *(in progress)* |
-| v0.1-alpha | HTTP check engine with SSRF protection, monitor screens, "Check now" |
-| v0.1-beta | Background checks (Celery), incidents, dashboard |
+| v0.0 | Project skeleton, Docker, CI, data model, i18n *(done)* |
+| v0.1-alpha | HTTP check engine with SSRF protection, monitor screens, "Check now" *(done)* |
+| v0.1-beta | Background checks (Celery), incidents, dashboard *(done)* |
 | v0.1.0 | Email, webhook and Telegram notifications, data retention, published image |
 | v0.2 | TCP and SSL expiry checks, Discord/Slack, status pages, charts |
 | v0.3 | Multiple users and roles, REST API, monitors as YAML, Prometheus `/metrics` |

@@ -7,6 +7,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
+    "celery[redis]>=5.5",
     "cryptography>=44",
     "django>=5.2,<5.3",
     "django-environ>=0.12",
@@ -86,4 +87,5 @@ dev = [
     "pytest-django>=4.14.0",
     "respx>=0.22",
     "ruff>=0.17.7",
+    "time-machine>=2.16",
 ]

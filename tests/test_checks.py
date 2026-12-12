@@ -12,6 +12,7 @@ from django.utils import timezone
 from pulsewatch.checks.models import CheckResult
 from pulsewatch.checks.services import UnsupportedMonitorType, build_spec, net_policy, run_check
 from pulsewatch.engine.types import ErrorType
+from pulsewatch.incidents.models import Incident
 from pulsewatch.monitors.models import Monitor
 from tests.engine.conftest import PUBLIC_IP, FakeResolver, respond
 
@@ -74,16 +75,54 @@ def test_failed_check_is_stored_with_error_code(user, check, router):
     assert result.error_detail == "expected status 200, got 503"
 
 
-def test_check_does_not_touch_incident_state(user, check, router):
-    # The state machine arrives in phase 3; a single check must not change state yet.
-    router.get(f"https://{PUBLIC_IP}/").mock(side_effect=respond(500))
+def test_check_feeds_the_state_machine(user, check, router):
+    route = router.get(f"https://{PUBLIC_IP}/").mock(side_effect=respond(200))
     monitor = make_monitor(user)
 
     check(monitor)
+    assert monitor.state == Monitor.State.UP  # the passed instance is updated too
+
+    route.mock(side_effect=respond(500))
+    for _ in range(3):
+        check(monitor)
 
     monitor.refresh_from_db()
-    assert monitor.state == Monitor.State.UNKNOWN
-    assert monitor.consecutive_failures == 0
+    assert monitor.state == Monitor.State.DOWN
+    assert monitor.consecutive_failures == 3
+    incident = Incident.objects.get(monitor=monitor)
+    assert incident.cause == CheckResult.Error.STATUS
+
+
+def test_check_of_a_deleted_monitor_stores_nothing(user, dns, router):
+    monitor = make_monitor(user)
+
+    def delete_meanwhile(request):
+        Monitor.objects.filter(pk=monitor.pk).delete()
+        return respond(200)(request)
+
+    router.get(f"https://{PUBLIC_IP}/").mock(side_effect=delete_meanwhile)
+
+    result = run_check(monitor, resolver=dns, transport=httpx.MockTransport(router.handler))
+
+    assert result is None
+    assert not CheckResult.objects.exists()
+
+
+def test_scheduled_check_is_skipped_when_already_checked_since_dispatch(user, dns, router):
+    router.get(f"https://{PUBLIC_IP}/").mock(side_effect=respond(200))
+    monitor = make_monitor(user)
+    dispatched_at = timezone.now()
+    Monitor.objects.filter(pk=monitor.pk).update(
+        last_checked_at=dispatched_at + timedelta(seconds=2)
+    )
+    transport = httpx.MockTransport(router.handler)
+
+    skipped = run_check(monitor, dispatched_at=dispatched_at, resolver=dns, transport=transport)
+    manual = run_check(monitor, resolver=dns, transport=transport)
+
+    assert skipped is None
+    assert manual is not None  # "Check now" has no dispatch time and always runs
+    assert CheckResult.objects.count() == 1
 
 
 def test_check_does_not_overwrite_concurrent_edits(user, check, router):

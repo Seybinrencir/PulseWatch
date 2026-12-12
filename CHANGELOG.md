@@ -16,3 +16,11 @@ All notable changes to this project are documented here. The format follows
 - Multi-stage Docker image (non-root) and Docker Compose setup with PostgreSQL.
 - `scripts/init-env.sh` to generate secrets into `.env`.
 - CI: ruff, mypy, translation check, pytest on PostgreSQL (Python 3.12 and 3.14), Docker build.
+- Background checks: a Celery worker and beat with Redis. A dispatcher enqueues every due
+  monitor every 5 seconds (`FOR UPDATE SKIP LOCKED`); checks are idempotent and use `acks_late`.
+- Incident tracking: a monitor goes down after its failure threshold and up again after its
+  recovery threshold, with one open incident per monitor. Pausing closes an open incident.
+  "Check now" counts towards the thresholds.
+- Dashboard with a state summary, open and recent incidents, refreshing every 30 seconds.
+  Monitor pages show their state and incident history.
+- Docker Compose: `redis`, `worker` and `beat` services (5 containers in total).

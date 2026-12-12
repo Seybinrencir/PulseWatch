@@ -240,4 +240,4 @@ ICMP ping, React/Node.js, per-monitor Beat tasks, table partitioning, multi-user
 | v0.3 | 13–16 | Multi-user + roles, REST API + tokens, YAML import/export, `/metrics` | — |
 | v1.0 | later | Maintenance windows, DNS monitoring, stable API | — |
 
-**Current phase: Phase 3 — v0.1-beta.** (Phase 1 done 2026-12-11, phase 2 done 2026-12-11.) Update this line when a phase meets its "done when" criterion.
+**Current phase: Phase 4 — v0.1.0.** (Phase 1 done 2026-12-11, phase 2 done 2026-12-11, phase 3 done 2026-12-11.) Update this line when a phase meets its "done when" criterion.
