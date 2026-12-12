@@ -16,8 +16,9 @@
       <div class="flex items-center gap-6">
         <a class="font-bold text-slate-900" href="{% url 'home' %}">PulseWatch</a>
         {% if user.is_authenticated %}
-          <nav aria-label="{% translate 'Main' %}">
+          <nav class="flex gap-4" aria-label="{% translate 'Main' %}">
             <a class="text-sm font-medium text-slate-600 hover:text-slate-900" href="{% url 'home' %}">{% translate "Dashboard" %}</a>
+            <a class="text-sm font-medium text-slate-600 hover:text-slate-900" href="{% url 'notifications:list' %}">{% translate "Notifications" %}</a>
           </nav>
         {% endif %}
       </div>

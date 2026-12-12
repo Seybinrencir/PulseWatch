@@ -190,19 +190,24 @@ def test_run_check_task_skips_unsupported_types(user, caplog):
 # ---- configuration -----------------------------------------------------------------
 
 
-def test_beat_runs_only_the_dispatcher_every_five_seconds():
+def test_beat_runs_only_the_two_dispatchers_every_five_seconds():
     schedule = settings.CELERY_BEAT_SCHEDULE
-    assert list(schedule) == ["dispatch-due-checks"]
-    entry = schedule["dispatch-due-checks"]
-    assert entry["task"] == "pulsewatch.checks.tasks.dispatch_due_checks"
-    assert entry["schedule"] == 5.0
+    assert {entry["task"] for entry in schedule.values()} == {
+        "pulsewatch.checks.tasks.dispatch_due_checks",
+        "pulsewatch.notifications.tasks.dispatch_due_deliveries",
+    }
+    assert all(entry["schedule"] == 5.0 for entry in schedule.values())
 
 
 def test_tasks_are_registered_with_acks_late():
     app.loader.import_default_modules()
-    for name in ("dispatch_due_checks", "run_check"):
-        task = app.tasks[f"pulsewatch.checks.tasks.{name}"]
-        assert task.acks_late is True
+    for name in (
+        "checks.tasks.dispatch_due_checks",
+        "checks.tasks.run_check",
+        "notifications.tasks.dispatch_due_deliveries",
+        "notifications.tasks.send_delivery",
+    ):
+        assert app.tasks[f"pulsewatch.{name}"].acks_late is True
     assert app.conf.worker_prefetch_multiplier == 1
     assert app.conf.worker_pool == "prefork"
     assert app.conf.worker_concurrency == 8

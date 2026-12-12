@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PulseWatch\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 16:08+0000\n"
+"POT-Creation-Date: 2026-12-12 13:00+0000\n"
 "Language: tr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -136,14 +136,22 @@ msgstr "Satır %(line)d: değer çok uzun."
 msgid "At most %(count)d headers are allowed."
 msgstr "En fazla %(count)d başlık eklenebilir."
 
+#, python-format
+msgid "%(channel)s (off)"
+msgstr "%(channel)s (kapalı)"
+
 msgid "Custom headers"
 msgstr "Özel başlıklar"
 
 msgid "One per line, e.g. \"Authorization: Bearer …\". Stored encrypted."
-msgstr "Her satıra bir tane, örn. \"Authorization: Bearer …\". Şifreli saklanır."
+msgstr ""
+"Her satıra bir tane, örn. \"Authorization: Bearer …\". Şifreli saklanır."
 
 msgid "Remove all custom headers"
 msgstr "Tüm özel başlıkları kaldır"
+
+msgid "Notify when it goes down or recovers"
+msgstr "Çöktüğünde veya düzeldiğinde bildir"
 
 msgid "The check fails when this text is missing (case-sensitive)."
 msgstr "Bu metin yoksa kontrol başarısız olur (büyük/küçük harf duyarlı)."
@@ -290,6 +298,200 @@ msgstr "“%(name)s” monitörü duraklatıldı."
 msgid "Monitor “%(name)s” resumed."
 msgstr "“%(name)s” monitörü devam ettirildi."
 
+msgid "Notifications"
+msgstr "Bildirimler"
+
+msgid "This channel is notified when one of these goes down or recovers."
+msgstr "Bunlardan biri çöktüğünde veya düzeldiğinde bu kanala bildirim gider."
+
+msgid "Send notifications to this channel"
+msgstr "Bu kanala bildirim gönder"
+
+msgid "Recipients"
+msgstr "Alıcılar"
+
+msgid "Email addresses, one per line or separated by commas."
+msgstr "E-posta adresleri; her satıra bir tane ya da virgülle ayırarak."
+
+#, python-format
+msgid "“%(address)s” is not a valid email address."
+msgstr "“%(address)s” geçerli bir e-posta adresi değil."
+
+msgid "Enter at least one email address."
+msgstr "En az bir e-posta adresi girin."
+
+#, python-format
+msgid "At most %(count)d recipients are allowed."
+msgstr "En fazla %(count)d alıcıya izin verilir."
+
+msgid "PulseWatch sends a JSON POST request to this address."
+msgstr "PulseWatch bu adrese JSON içeren bir POST isteği gönderir."
+
+msgid "Secret (optional)"
+msgstr "Gizli anahtar (isteğe bağlı)"
+
+msgid "Signs every request: HMAC-SHA256 in the X-PulseWatch-Signature header."
+msgstr "Her isteği imzalar: X-PulseWatch-Signature başlığında HMAC-SHA256."
+
+msgid "Remove the secret"
+msgstr "Gizli anahtarı kaldır"
+
+msgid "A secret is saved. Leave empty to keep it."
+msgstr "Kayıtlı bir gizli anahtar var. Değiştirmemek için boş bırakın."
+
+msgid "Only http:// and https:// URLs are supported."
+msgstr "Yalnızca http:// ve https:// adresleri desteklenir."
+
+msgid "Either remove the secret or enter a new one, not both."
+msgstr "Gizli anahtarı ya kaldırın ya da yenisini girin; ikisi birden olmaz."
+
+msgid "Bot token"
+msgstr "Bot token'ı"
+
+msgid "From @BotFather, e.g. 123456789:AAE…. Stored encrypted."
+msgstr ""
+"@BotFather'dan alınır, örn. 123456789:AAE…. Şifrelenmiş olarak saklanır."
+
+msgid "Chat ID"
+msgstr "Sohbet kimliği (chat ID)"
+
+msgid "A number (negative for groups) or the @name of a public channel."
+msgstr ""
+"Bir sayı (gruplarda eksi ile başlar) veya herkese açık bir kanalın @adı."
+
+msgid "A bot token is saved. Leave empty to keep it."
+msgstr "Kayıtlı bir bot token'ı var. Değiştirmemek için boş bırakın."
+
+msgid "This does not look like a bot token from @BotFather."
+msgstr "Bu, @BotFather'ın verdiği bir bot token'ına benzemiyor."
+
+msgid "Enter a numeric chat ID or an @channel name."
+msgstr "Sayısal bir sohbet kimliği veya bir @kanal adı girin."
+
+#, python-format
+msgid "UP: %(name)s"
+msgstr "DÜZELDİ: %(name)s"
+
+msgid "Downtime"
+msgstr "Kesinti süresi"
+
+msgid "Recovered"
+msgstr "Düzelme zamanı"
+
+msgid "Cause"
+msgstr "Neden"
+
+#, python-format
+msgid "DOWN: %(name)s"
+msgstr "ÇÖKTÜ: %(name)s"
+
+msgid "Down since"
+msgstr "Kesinti başlangıcı"
+
+msgid "PulseWatch test notification"
+msgstr "PulseWatch test bildirimi"
+
+msgid "Channel"
+msgstr "Kanal"
+
+msgid "Result"
+msgstr "Sonuç"
+
+msgid "This channel works. You will be notified here."
+msgstr "Bu kanal çalışıyor. Bildirimler buraya gelecek."
+
+#, python-format
+msgid "%(count)d second"
+msgid_plural "%(count)d seconds"
+msgstr[0] "%(count)d saniye"
+msgstr[1] "%(count)d saniye"
+
+msgid "Email"
+msgstr "E-posta"
+
+msgid "Webhook"
+msgstr "Webhook"
+
+msgid "Telegram"
+msgstr "Telegram"
+
+msgid "Language of the messages sent to this channel."
+msgstr "Bu kanala gönderilen mesajların dili."
+
+msgid "configuration"
+msgstr "yapılandırma"
+
+msgid "notification channel"
+msgstr "bildirim kanalı"
+
+msgid "notification channels"
+msgstr "bildirim kanalları"
+
+msgid "monitor channel"
+msgstr "monitör kanalı"
+
+msgid "monitor channels"
+msgstr "monitör kanalları"
+
+msgid "Pending"
+msgstr "Bekliyor"
+
+msgid "Sent"
+msgstr "Gönderildi"
+
+msgid "Failed"
+msgstr "Başarısız"
+
+msgid "event"
+msgstr "olay"
+
+msgid "delivery status"
+msgstr "gönderim durumu"
+
+msgid "attempts"
+msgstr "deneme sayısı"
+
+msgid "next attempt at"
+msgstr "sonraki deneme zamanı"
+
+msgid "last error"
+msgstr "son hata"
+
+msgid "created at"
+msgstr "oluşturulma zamanı"
+
+msgid "sent at"
+msgstr "gönderilme zamanı"
+
+msgid "notification delivery"
+msgstr "bildirim gönderimi"
+
+msgid "notification deliveries"
+msgstr "bildirim gönderimleri"
+
+#, python-format
+msgid ""
+"Channel “%(name)s” created. Send a test notification to see if it works."
+msgstr ""
+"“%(name)s” kanalı oluşturuldu. Çalıştığını görmek için test bildirimi "
+"gönderin."
+
+#, python-format
+msgid "Channel “%(name)s” saved."
+msgstr "“%(name)s” kanalı kaydedildi."
+
+#, python-format
+msgid "Channel “%(name)s” deleted."
+msgstr "“%(name)s” kanalı silindi."
+
+#, python-format
+msgid "The test notification to “%(name)s” failed: %(error)s"
+msgstr "“%(name)s” kanalına test bildirimi gönderilemedi: %(error)s"
+
+#, python-format
+msgid "Test notification sent to “%(name)s”."
+msgstr "“%(name)s” kanalına test bildirimi gönderildi."
+
 msgid "Main"
 msgstr "Ana menü"
 
@@ -367,6 +569,9 @@ msgstr[1] "%(counter)s başarısız kontrolden sonra"
 msgid "None"
 msgstr "Yok"
 
+msgid "(off)"
+msgstr "(kapalı)"
+
 msgid "Edit monitor"
 msgstr "Monitörü düzenle"
 
@@ -379,6 +584,10 @@ msgstr "Neyi kontrol edelim"
 msgid "Schedule"
 msgstr "Zamanlama"
 
+msgid ""
+"No notification channels yet. Add one under “Notifications” in the menu."
+msgstr "Henüz bildirim kanalı yok. Menüdeki “Bildirimler” bölümünden ekleyin."
+
 msgid "Advanced: request options"
 msgstr "Gelişmiş: istek seçenekleri"
 
@@ -390,9 +599,6 @@ msgstr "Açık olaylar"
 
 msgid "Monitor"
 msgstr "Monitör"
-
-msgid "Cause"
-msgstr "Neden"
 
 msgid "Started"
 msgstr "Başlangıç"
@@ -455,9 +661,6 @@ msgstr "Kontrol geçmişi"
 msgid "Time"
 msgstr "Zaman"
 
-msgid "Result"
-msgstr "Sonuç"
-
 msgid "Status code"
 msgstr "Durum kodu"
 
@@ -480,8 +683,75 @@ msgstr "Daha eski"
 msgid "No checks yet. Press “Check now” to run the first one."
 msgstr "Henüz kontrol yok. İlkini çalıştırmak için “Şimdi kontrol et”e basın."
 
+msgid "Delete channel"
+msgstr "Kanalı sil"
+
+msgid ""
+"Monitors stop notifying it, and its notification history is deleted. This "
+"cannot be undone."
+msgstr ""
+"Monitörler bu kanala artık bildirim göndermez ve bildirim geçmişi silinir. "
+"Bu işlem geri alınamaz."
+
+msgid "Edit channel"
+msgstr "Kanalı düzenle"
+
+msgid "Add channel"
+msgstr "Kanal ekle"
+
+msgid "Setting up Telegram"
+msgstr "Telegram kurulumu"
+
+msgid ""
+"In Telegram, open @BotFather, send /newbot and copy the bot token it gives "
+"you."
+msgstr ""
+"Telegram'da @BotFather'ı açın, /newbot yazın ve size verdiği bot token'ını "
+"kopyalayın."
+
+msgid "Send any message to your new bot, or add the bot to your group."
+msgstr "Yeni botunuza herhangi bir mesaj gönderin veya botu grubunuza ekleyin."
+
+msgid ""
+"Open this address in your browser, with your own token in it. Your chat ID "
+"is the “id” number inside “chat”:"
+msgstr ""
+"Bu adresi kendi token'ınızı yazarak tarayıcıda açın. Sohbet kimliğiniz, "
+"“chat” içindeki “id” sayısıdır:"
+
+msgid "Enter both below, save, then press “Send test notification”."
+msgstr ""
+"İkisini de aşağıya girip kaydedin, sonra “Test bildirimi gönder”e basın."
+
+msgid "Add channel:"
+msgstr "Kanal ekle:"
+
 msgid "Language"
 msgstr "Dil"
+
+msgid "On"
+msgstr "Açık"
+
+msgid "Off"
+msgstr "Kapalı"
+
+msgid "Send test notification"
+msgstr "Test bildirimi gönder"
+
+msgid "No notification channels yet."
+msgstr "Henüz bildirim kanalı yok."
+
+msgid "Add one to hear about it when a monitor goes down."
+msgstr "Bir monitör çöktüğünde haberiniz olması için bir kanal ekleyin."
+
+msgid "Recent notifications"
+msgstr "Son bildirimler"
+
+msgid "Event"
+msgstr "Olay"
+
+msgid "Next attempt:"
+msgstr "Sonraki deneme:"
 
 msgid "Log in"
 msgstr "Giriş yap"

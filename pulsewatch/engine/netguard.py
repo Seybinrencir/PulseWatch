@@ -319,6 +319,8 @@ def guarded_request(
 ) -> FetchResult:
     """Send one request through netguard and return the (redirect-followed) response.
 
+    With `max_redirects=0` a redirect is not an error: it is returned as the response, so
+    a caller that must not be redirected (signed webhooks) can report it.
     `transport` replaces the network layer below the guard; tests use it.
     """
     started = time.monotonic()
@@ -343,7 +345,7 @@ def guarded_request(
                     timeout=httpx.Timeout(remaining),
                 ) as response:
                     location = response.headers.get("location")
-                    if response.status_code in REDIRECT_STATUSES and location:
+                    if max_redirects and response.status_code in REDIRECT_STATUSES and location:
                         next_url = current_url.join(location)
                         if _origin(next_url) != _origin(current_url):
                             for name in _CREDENTIAL_HEADERS:

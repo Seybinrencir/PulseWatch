@@ -5,7 +5,7 @@
 
 **Self-hosted uptime monitoring.** PulseWatch checks your websites and APIs at regular intervals and notifies you by email, webhook or Telegram when something goes down. It runs on your own server with a single `docker compose up -d`, and your data never leaves it.
 
-> **Status: early development (v0.1-beta).** Checks run in the background and incidents are tracked; notifications are being built. See the [roadmap](#roadmap). Not ready for production use yet.
+> **Status: early development (v0.1-beta).** Checks run in the background, incidents are tracked and notifications are sent; data retention and the published image are being built. See the [roadmap](#roadmap). Not ready for production use yet.
 
 ## Features
 
@@ -48,6 +48,62 @@ All settings live in `.env`. See [`.env.example`](.env.example) for the full lis
 | `CSRF_TRUSTED_ORIGINS` | Full origins when served over HTTPS, e.g. `https://status.example.com` |
 | `PULSEWATCH_PORT` | Port published on the host (default `8000`) |
 | `CELERY_WORKER_CONCURRENCY` | Checks that can run at the same time (default `8`) |
+| `EMAIL_HOST`, `EMAIL_PORT`, ... | Mail server for email notifications, see [below](#email) |
+
+## Notifications
+
+Add channels under **Notifications** in the top bar and choose which monitors use them. A channel gets one message when a monitor goes down and one when it recovers, in the language set on the channel. Press **Send test notification** to check that a channel works.
+
+If a message cannot be sent, PulseWatch tries again after 1, 5, 15 and 30 minutes. Failures are listed under **Recent notifications**.
+
+### Telegram
+
+1. In Telegram, open [@BotFather](https://t.me/BotFather), send `/newbot` and copy the bot token it gives you.
+2. Send any message to your new bot, or add the bot to your group. A bot cannot write to you first.
+3. Open `https://api.telegram.org/bot<TOKEN>/getUpdates` in your browser, with your token in place of `<TOKEN>`. Your chat ID is the `id` number inside `"chat"`; group IDs are negative. If the result is empty, send another message and reload.
+4. In PulseWatch, add a **Telegram** channel with the token and the chat ID, save it and press **Send test notification**.
+
+### Email
+
+Set your mail server in `.env`, then run `docker compose up -d` to apply it:
+
+```bash
+EMAIL_HOST=smtp.example.com
+EMAIL_PORT=587
+# starttls, ssl (port 465) or none (unencrypted local relay)
+EMAIL_SECURITY=starttls
+EMAIL_HOST_USER=alerts@example.com
+EMAIL_HOST_PASSWORD=...
+EMAIL_FROM=PulseWatch <alerts@example.com>
+```
+
+### Webhook
+
+PulseWatch sends a `POST` request with a JSON body and expects a 2xx answer. Redirects are not followed.
+
+```json
+{
+  "event": "up",
+  "sent_at": "2026-12-12T10:12:05+00:00",
+  "title": "UP: My API",
+  "message": "UP: My API\nhttps://api.example.com/health\nDowntime: 12 minutes\n...",
+  "delivery_id": 42,
+  "monitor": {"id": 7, "name": "My API", "type": "http", "url": "https://api.example.com/health"},
+  "incident": {
+    "id": 15,
+    "started_at": "2026-12-12T10:00:00+00:00",
+    "resolved_at": "2026-12-12T10:12:00+00:00",
+    "duration_s": 720,
+    "cause": "status",
+    "cause_detail": "expected status 200, got 503"
+  }
+}
+```
+
+- `event` is `down`, `up` or `test`. For `test`, `delivery_id`, `monitor` and `incident` are `null`.
+- A message can arrive twice in rare cases; `delivery_id` stays the same, so use it to drop duplicates.
+- With a secret set, `X-PulseWatch-Signature` holds `sha256=` followed by the hex HMAC-SHA256 of the raw request body. Compute the same value and compare it before trusting a request.
+- Webhooks on a private network are blocked by default. Allow them with `PULSEWATCH_TARGET_ALLOWLIST` (see `.env.example`).
 
 ## Language
 
@@ -73,7 +129,7 @@ uv run ruff check . && uv run ruff format .
 uv run mypy pulsewatch config
 ```
 
-Scheduled checks need Redis, a Celery worker and beat. Without them only "Check now" runs checks.
+Scheduled checks and notifications need Redis, a Celery worker and beat. Without them only "Check now" and "Send test notification" work.
 
 ```bash
 docker run -d --name pulsewatch-redis -p 127.0.0.1:6379:6379 redis:8-alpine

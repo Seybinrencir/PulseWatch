@@ -45,6 +45,7 @@
       <div><dt class="{{ dt }}">{% translate "Timeout" %}</dt><dd class="{{ dd }}">{% blocktranslate with seconds=monitor.timeout_s %}{{ seconds }} s{% endblocktranslate %}</dd></div>
       <div><dt class="{{ dt }}">{% translate "Down after" %}</dt><dd class="{{ dd }}">{% blocktranslate count counter=monitor.fail_threshold %}{{ counter }} failed check{% plural %}{{ counter }} failed checks{% endblocktranslate %}</dd></div>
       <div><dt class="{{ dt }}">{% translate "Custom headers" %}</dt><dd class="{{ dd }}">{% if monitor.header_names %}{{ monitor.header_names|join:", " }}{% else %}<span class="text-slate-400">{% translate "None" %}</span>{% endif %}</dd></div>
+      <div><dt class="{{ dt }}">{% translate "Notifications" %}</dt><dd class="{{ dd }}">{% for channel in channels %}{{ channel.name }}{% if not channel.is_active %} {% translate "(off)" %}{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}<span class="text-slate-400">{% translate "None" %}</span>{% endfor %}</dd></div>
     {% endwith %}
   </dl>
 </div>

@@ -34,6 +34,9 @@
     </div>
   </fieldset>
 
+  {% translate "No notification channels yet. Add one under “Notifications” in the menu." as no_channels %}
+  {% include "partials/checkbox_list.html" with field=form.channels empty=no_channels %}
+
   <details class="group border-t border-slate-200 pt-6"{% if form.method.errors or form.expected_status.errors or form.body.errors or form.headers_text.errors %} open{% endif %}>
     <summary class="cursor-pointer text-base font-semibold select-none">{% translate "Advanced: request options" %}</summary>
     <div class="mt-4 space-y-4">

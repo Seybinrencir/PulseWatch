@@ -4,6 +4,7 @@ Values come from environment variables (see `.env.example`). Environment-specifi
 modules (`dev`, `prod`, `test`) import everything from here and override as needed.
 """
 
+import os
 from pathlib import Path
 
 import environ
@@ -53,6 +54,7 @@ INSTALLED_APPS = [
     "pulsewatch.monitors",
     "pulsewatch.checks",
     "pulsewatch.incidents",
+    "pulsewatch.notifications",
 ]
 
 MIDDLEWARE = [
@@ -146,7 +148,26 @@ CELERY_BEAT_SCHEDULE = {
         # A dispatch that waited longer than one period is stale: the next one covers it.
         "options": {"expires": float(DISPATCH_INTERVAL_S)},
     },
+    "dispatch-due-deliveries": {
+        "task": "pulsewatch.notifications.tasks.dispatch_due_deliveries",
+        "schedule": float(DISPATCH_INTERVAL_S),
+        "options": {"expires": float(DISPATCH_INTERVAL_S)},
+    },
 }
+
+# SMTP server for email channels. Without EMAIL_HOST, email channels report an error.
+EMAIL_HOST = env("EMAIL_HOST", default="")
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+# Read directly: django-environ treats a value starting with "$" as a variable name.
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_SECURITY = env("EMAIL_SECURITY", default="starttls").strip().lower()
+if EMAIL_SECURITY not in ("starttls", "ssl", "none"):
+    raise ImproperlyConfigured("EMAIL_SECURITY must be starttls, ssl or none.")
+EMAIL_USE_TLS = EMAIL_SECURITY == "starttls"
+EMAIL_USE_SSL = EMAIL_SECURITY == "ssl"
+EMAIL_PORT = env.int("EMAIL_PORT", default=465 if EMAIL_USE_SSL else 587)
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = env("EMAIL_FROM", default="") or EMAIL_HOST_USER or "pulsewatch@localhost"
 
 LOGGING = {
     "version": 1,

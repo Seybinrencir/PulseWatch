@@ -24,3 +24,10 @@ All notable changes to this project are documented here. The format follows
 - Dashboard with a state summary, open and recent incidents, refreshing every 30 seconds.
   Monitor pages show their state and incident history.
 - Docker Compose: `redis`, `worker` and `beat` services (5 containers in total).
+- Notifications by email, signed webhook and Telegram when a monitor goes down or recovers,
+  in English or Turkish per channel. Messages are queued in the database together with the
+  state change and retried up to 5 times; "Send test notification" checks a channel.
+
+### Fixed
+
+- Startup crash on Python 3.12 and 3.13 (the Docker image uses 3.14 and was not affected).

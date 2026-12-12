@@ -12,11 +12,13 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from pulsewatch.core.net import net_policy
 from pulsewatch.engine.http import run_http_check
-from pulsewatch.engine.netguard import NetPolicy, Resolver
+from pulsewatch.engine.netguard import Resolver
 from pulsewatch.engine.types import CheckSpec
 from pulsewatch.incidents.services import STATE_FIELDS, evaluate
 from pulsewatch.monitors.models import Monitor
+from pulsewatch.notifications.outbox import queue_transition
 
 from .models import CheckResult
 
@@ -27,13 +29,6 @@ HTTP_TYPES = frozenset({Monitor.Type.HTTP, Monitor.Type.KEYWORD})
 
 class UnsupportedMonitorType(ValueError):
     """The monitor's type has no check implementation yet (TCP and SSL arrive in v0.2)."""
-
-
-def net_policy() -> NetPolicy:
-    return NetPolicy(
-        allow_private=settings.PULSEWATCH_ALLOW_PRIVATE_TARGETS,
-        allowlist=settings.PULSEWATCH_TARGET_ALLOWLIST,
-    )
 
 
 def build_spec(monitor: Monitor) -> CheckSpec:
@@ -59,10 +54,11 @@ def run_check(
     """Check `monitor` once, store the result, update its state and return the result.
 
     The network call runs outside any transaction so a slow target never holds a
-    database lock; storing the result and evaluating it happen in one transaction with
-    the monitor row locked. Returns None when nothing was stored: the monitor was
-    deleted meanwhile, or (for a scheduled check, `dispatched_at` set) it was already
-    checked after it was dispatched, which makes a redelivered task harmless.
+    database lock; storing the result, evaluating it and queuing its notifications happen
+    in one transaction with the monitor row locked. Returns None when nothing was
+    stored: the monitor was deleted meanwhile, or (for a scheduled check, `dispatched_at`
+    set) it was already checked after it was dispatched, which makes a redelivered task
+    harmless.
     `resolver` and `transport` replace DNS and the network in tests.
     """
     if monitor.type not in HTTP_TYPES:
@@ -94,7 +90,10 @@ def run_check(
         )
         # update() instead of save(): never overwrite an edit made while the check ran.
         Monitor.objects.filter(pk=current.pk).update(last_checked_at=checked_at)
-        evaluate(current, result)
+        transition = evaluate(current, result)
+        if transition is not None:
+            # Same transaction as the state change: both are stored or neither is.
+            queue_transition(transition)
 
     monitor.last_checked_at = checked_at
     monitor.state = current.state

@@ -10,6 +10,7 @@ urlpatterns = [
     path("healthz", healthz, name="healthz"),
     path("", dashboard, name="home"),
     path("monitors/", include("pulsewatch.monitors.urls")),
+    path("notifications/", include("pulsewatch.notifications.urls")),
     path(
         "login/",
         auth_views.LoginView.as_view(redirect_authenticated_user=True),

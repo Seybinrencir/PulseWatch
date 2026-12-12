@@ -12,6 +12,9 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from pulsewatch.accounts.models import User
+from pulsewatch.notifications.models import NotificationChannel
+
 from .models import Monitor
 
 MAX_HEADERS = 20
@@ -67,6 +70,12 @@ def _formfield(field: models.Field[Any, Any], **kwargs: Any) -> forms.Field | No
     return field.formfield(**kwargs)
 
 
+class ChannelChoiceField(forms.ModelMultipleChoiceField):  # type: ignore[type-arg]
+    def label_from_instance(self, obj: NotificationChannel) -> str:
+        label = f"{obj.name} · {obj.get_kind_display()}"
+        return label if obj.is_active else _("%(channel)s (off)") % {"channel": label}
+
+
 class MonitorForm(forms.ModelForm):  # type: ignore[type-arg]
     headers_text = forms.CharField(
         label=_("Custom headers"),
@@ -75,6 +84,12 @@ class MonitorForm(forms.ModelForm):  # type: ignore[type-arg]
         help_text=_('One per line, e.g. "Authorization: Bearer …". Stored encrypted.'),
     )
     clear_headers = forms.BooleanField(label=_("Remove all custom headers"), required=False)
+    channels = ChannelChoiceField(
+        label=_("Notify when it goes down or recovers"),
+        queryset=NotificationChannel.objects.none(),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
 
     class Meta:
         model = Monitor
@@ -102,8 +117,16 @@ class MonitorForm(forms.ModelForm):  # type: ignore[type-arg]
             "interval_s": _("At least 30 seconds."),
         }
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, owner: User, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
+        self.instance.owner = owner
+        channels = NotificationChannel.objects.filter(owner=owner).defer("config").order_by("name")
+        self.fields["channels"].queryset = channels  # type: ignore[attr-defined]
+        if self.instance.pk is None:
+            # A new monitor notifies every channel unless told otherwise.
+            self.initial["channels"] = channels.filter(is_active=True)
+        else:
+            self.initial["channels"] = self.instance.channels.defer("config")
         type_field = self.fields["type"]
         type_field.choices = [  # type: ignore[attr-defined]
             (value, label) for value, label in Monitor.Type.choices if value in AVAILABLE_TYPES
@@ -163,4 +186,5 @@ class MonitorForm(forms.ModelForm):  # type: ignore[type-arg]
                 monitor.save(
                     update_fields=[*self.Meta.fields, "headers", "next_check_at", "updated_at"]
                 )
+            monitor.channels.set(self.cleaned_data["channels"])  # type: ignore[attr-defined]
         return monitor

@@ -1,0 +1,7 @@
+{# A CheckboxSelectMultiple field. `empty` is shown when there is nothing to choose. #}
+<fieldset class="checkbox-list{% if field.errors %} has-error{% endif %}">
+  <legend class="field-label">{{ field.label }}</legend>
+  {% if field.field.queryset.exists %}{{ field }}{% else %}<p class="text-sm text-slate-500">{{ empty }}</p>{% endif %}
+  {% if field.help_text %}<p class="mt-1 text-xs text-slate-500" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+  {% for error in field.errors %}<p class="mt-1 text-xs text-red-700" id="{{ field.auto_id }}_error">{{ error }}</p>{% endfor %}
+</fieldset>
