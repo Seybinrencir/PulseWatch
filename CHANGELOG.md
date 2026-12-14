@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The dashboard could appear without its styles and menu when the browser took it from its
+  cache, for example after reopening a closed tab.
+
 ### Security
 
 - The cloud metadata address `fd00:ec2::254` is also blocked when it is written with a zone

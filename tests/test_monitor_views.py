@@ -311,6 +311,13 @@ def test_history_is_paginated_and_htmx_gets_a_fragment(logged_in, monitor):
     assert 'id="results-section"' in fragment.content.decode()
 
 
+@pytest.mark.parametrize("path", ["home", "detail"])
+def test_browsers_keep_pages_and_fragments_apart(logged_in, monitor, path):
+    url = reverse("monitors:detail", args=[monitor.pk]) if path == "detail" else reverse("home")
+
+    assert "HX-Request" in logged_in.get(url).headers["Vary"]
+
+
 # --- Check now -------------------------------------------------------------------------
 
 

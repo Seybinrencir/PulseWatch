@@ -16,6 +16,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods, require_POST
+from django.views.decorators.vary import vary_on_headers
 
 from pulsewatch.checks.models import CheckResult
 from pulsewatch.checks.services import UnsupportedMonitorType, run_check
@@ -80,6 +81,9 @@ def _results_context(request: HttpRequest, monitor: Monitor) -> dict[str, Any]:
     }
 
 
+# A fragment has the same URL as its page: Vary keeps the browser from showing a cached
+# fragment instead of the page, for example when a closed tab is opened again.
+@vary_on_headers("HX-Request")
 @login_required
 def dashboard(request: HttpRequest) -> HttpResponse:
     """Home page: state summary, open and recent incidents, every monitor."""
@@ -102,6 +106,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
     return render(request, "monitors/list.html", context)
 
 
+@vary_on_headers("HX-Request")
 @login_required
 def monitor_detail(request: HttpRequest, pk: int) -> HttpResponse:
     monitor = _owned(request, pk)
