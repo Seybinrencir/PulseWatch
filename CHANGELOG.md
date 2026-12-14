@@ -15,6 +15,13 @@ All notable changes to this project are documented here. The format follows
 - Notifications to Discord and Slack, through the webhook of a channel.
 - Webhook messages carry `host` and `port` in `monitor`. They are `null` for HTTP monitors;
   for TCP and SSL monitors `url` is `null` instead.
+- Charts on the page of a monitor: the uptime on each of the last 90 days, and the response
+  time over 24 hours, 7 days or 90 days with the outages marked.
+
+### Changed
+
+- Uptime is rounded down instead of to the nearest number: 100% now means that not one check
+  failed.
 
 ### Fixed
 

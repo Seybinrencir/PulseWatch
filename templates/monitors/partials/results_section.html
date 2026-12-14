@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n percent %}
 <section id="results-section" class="mt-6" aria-live="polite">
   <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
     <div class="card p-4">
@@ -7,7 +7,7 @@
     </div>
     <div class="card p-4">
       <div class="text-xs text-slate-500">{% translate "Uptime (24 h)" %}</div>
-      <div class="mt-1 text-2xl font-bold">{% if stats.uptime is not None %}{{ stats.uptime|floatformat:2 }}%{% else %}—{% endif %}</div>
+      <div class="mt-1 text-2xl font-bold">{{ stats.uptime|percent }}</div>
     </div>
     {% if monitor.type == "ssl" %}
       <div class="card p-4">
@@ -30,6 +30,9 @@
       <div class="mt-1 text-2xl font-bold">{{ stats.total }}</div>
     </div>
   </div>
+
+  {% include "monitors/partials/uptime.html" %}
+  {% include "monitors/partials/response_chart.html" %}
 
   {% if incidents %}
     <h2 class="mt-8 mb-3 text-lg font-semibold">{% translate "Incidents" %}</h2>
@@ -86,15 +89,15 @@
     {% if page.has_other_pages %}
       <nav class="mt-4 flex items-center justify-center gap-3" aria-label="{% translate 'Check history pages' %}">
         {% if page.has_previous %}
-          <a class="btn btn-sm" href="?page={{ page.previous_page_number }}"
+          <a class="btn btn-sm" href="?page={{ page.previous_page_number }}&amp;period={{ chart.period }}"
              hx-get="{% url 'monitors:detail' monitor.pk %}?page={{ page.previous_page_number }}"
-             hx-target="#results-section" hx-swap="outerHTML">← {% translate "Newer" %}</a>
+             hx-include="#chart-period" hx-target="#results-section" hx-swap="outerHTML">← {% translate "Newer" %}</a>
         {% endif %}
         <span class="text-xs text-slate-500">{% blocktranslate with number=page.number total=page.paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}</span>
         {% if page.has_next %}
-          <a class="btn btn-sm" href="?page={{ page.next_page_number }}"
+          <a class="btn btn-sm" href="?page={{ page.next_page_number }}&amp;period={{ chart.period }}"
              hx-get="{% url 'monitors:detail' monitor.pk %}?page={{ page.next_page_number }}"
-             hx-target="#results-section" hx-swap="outerHTML">{% translate "Older" %} →</a>
+             hx-include="#chart-period" hx-target="#results-section" hx-swap="outerHTML">{% translate "Older" %} →</a>
         {% endif %}
       </nav>
     {% endif %}

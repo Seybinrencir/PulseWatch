@@ -12,6 +12,7 @@
 - HTTP(S) checks with status code and keyword matching
 - TCP port checks and SSL certificate expiry warnings *(v0.2)*
 - Automatic checks every 30 seconds or more, with incident tracking
+- Charts of the uptime and response time of the last 90 days *(v0.2)*
 - Notifications by email, signed webhook and **Telegram**, and to Discord and Slack *(v0.2)*
 - SSRF-hardened check engine: no accidental requests to cloud metadata or your internal network
 - Encrypted secrets at rest
@@ -83,6 +84,8 @@ All settings live in `.env`. See [`.env.example`](.env.example) for the full lis
 | SSL certificate *(v0.2)* | the certificate expires in fewer days than set (14 by default), has expired, is not trusted or belongs to another host |
 
 A monitor goes down after 3 failed checks in a row, unless you set another number, and up again with the next successful one.
+
+The page of a monitor shows its uptime on each of the last 90 days and its response time over 24 hours, 7 days or 90 days *(v0.2)*.
 
 Targets on a private network are blocked by default. To check services in your own network, set `PULSEWATCH_TARGET_ALLOWLIST` or `PULSEWATCH_ALLOW_PRIVATE_TARGETS` (see [`.env.example`](.env.example)).
 

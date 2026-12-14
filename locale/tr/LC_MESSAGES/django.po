@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PulseWatch\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 16:02+0000\n"
+"POT-Creation-Date: 2026-12-14 16:05+0000\n"
 "Language: tr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -41,6 +41,48 @@ msgstr "kullanıcılar"
 
 msgid "Checks"
 msgstr "Kontroller"
+
+#. Translators: a day without its year, in Django's date format: "Dec 8" or "8 Ara".
+msgid "M j"
+msgstr "j M"
+
+#, python-format
+msgid "%(failed)d of %(total)d check failed"
+msgid_plural "%(failed)d of %(total)d checks failed"
+msgstr[0] "%(total)d kontrolden %(failed)d tanesi başarısız"
+msgstr[1] "%(total)d kontrolden %(failed)d tanesi başarısız"
+
+#, python-format
+msgid "Uptime of the last %(days)d days: %(uptime)s"
+msgstr "Son %(days)d günün erişilebilirliği: %(uptime)s"
+
+msgid "No data"
+msgstr "Veri yok"
+
+msgid "24 hours"
+msgstr "24 saat"
+
+msgid "Average per 15 minutes, in milliseconds"
+msgstr "15 dakikalık ortalamalar, milisaniye"
+
+msgid "7 days"
+msgstr "7 gün"
+
+msgid "Average per hour, in milliseconds"
+msgstr "Saatlik ortalamalar, milisaniye"
+
+msgid "90 days"
+msgstr "90 gün"
+
+msgid "Average per day, in milliseconds"
+msgstr "Günlük ortalamalar, milisaniye"
+
+#, python-format
+msgid "Response time: %(low)d to %(high)d ms"
+msgstr "Yanıt süresi: %(low)d–%(high)d ms"
+
+msgid "No successful check"
+msgstr "Başarılı kontrol yok"
 
 msgid "Timeout"
 msgstr "Zaman aşımı"
@@ -113,6 +155,11 @@ msgstr "günlük istatistik"
 
 msgid "daily statistics"
 msgstr "günlük istatistikler"
+
+#. Translators: a percentage. Some languages put the sign first.
+#, python-format
+msgid "%(number)s%%"
+msgstr "%%%(number)s"
 
 msgid "Incidents"
 msgstr "Olaylar"
@@ -723,6 +770,21 @@ msgid_plural "expires in %(counter)s days"
 msgstr[0] "%(counter)s gün içinde doluyor"
 msgstr[1] "%(counter)s gün içinde doluyor"
 
+msgid "Response time"
+msgstr "Yanıt süresi"
+
+msgid "Period"
+msgstr "Dönem"
+
+msgid "Show as table"
+msgstr "Tablo olarak göster"
+
+msgid "Time"
+msgstr "Zaman"
+
+msgid "No successful checks in this period."
+msgstr "Bu dönemde başarılı kontrol yok."
+
 msgid "Not checked yet"
 msgstr "Henüz kontrol edilmedi"
 
@@ -747,9 +809,6 @@ msgstr "Sürüyor"
 msgid "Check history"
 msgstr "Kontrol geçmişi"
 
-msgid "Time"
-msgstr "Zaman"
-
 msgid "Status code"
 msgstr "Durum kodu"
 
@@ -771,6 +830,21 @@ msgstr "Daha eski"
 
 msgid "No checks yet. Press “Check now” to run the first one."
 msgstr "Henüz kontrol yok. İlkini çalıştırmak için “Şimdi kontrol et”e basın."
+
+#, python-format
+msgid "Uptime, last %(days)s day"
+msgid_plural "Uptime, last %(days)s days"
+msgstr[0] "Erişilebilirlik, son %(days)s gün"
+msgstr[1] "Erişilebilirlik, son %(days)s gün"
+
+msgid "Days with failed checks"
+msgstr "Başarısız kontrol olan günler"
+
+msgid "Day"
+msgstr "Gün"
+
+msgid "Uptime"
+msgstr "Erişilebilirlik"
 
 msgid "Delete channel"
 msgstr "Kanalı sil"
@@ -876,6 +950,28 @@ msgstr "Olay"
 
 msgid "Next attempt:"
 msgstr "Sonraki deneme:"
+
+#, python-format
+msgid "%(days)s day ago"
+msgid_plural "%(days)s days ago"
+msgstr[0] "%(days)s gün önce"
+msgstr[1] "%(days)s gün önce"
+
+msgid "Today"
+msgstr "Bugün"
+
+msgid "Uptime per day"
+msgstr "Günlük erişilebilirlik"
+
+msgid "No failed check"
+msgstr "Başarısız kontrol yok"
+
+msgid "Some checks failed"
+msgstr "Bazı kontroller başarısız"
+
+#, python-format
+msgid "Below 95%%"
+msgstr "%%95'in altında"
 
 msgid "Log in"
 msgstr "Giriş yap"

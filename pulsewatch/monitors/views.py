@@ -18,6 +18,8 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods, require_POST
 from django.views.decorators.vary import vary_on_headers
 
+from pulsewatch.checks.charts import DEFAULT_PERIOD, PERIODS, response_chart, uptime_bar
+from pulsewatch.checks.history import daily_history, uptime_percent
 from pulsewatch.checks.models import CheckResult
 from pulsewatch.checks.services import run_check
 from pulsewatch.incidents.models import Incident
@@ -62,7 +64,7 @@ def _stats(monitor: Monitor) -> dict[str, Any]:
     total = agg["total"]
     return {
         "total": total,
-        "uptime": (agg["ok_count"] * 100 / total) if total else None,
+        "uptime": uptime_percent(agg["ok_count"], total),
         "avg_ms": round(agg["avg_ms"]) if agg["avg_ms"] is not None else None,
     }
 
@@ -72,11 +74,18 @@ def _results_page(request: HttpRequest, monitor: Monitor) -> Page[CheckResult]:
     return Paginator(results, RESULTS_PER_PAGE).get_page(request.GET.get("page"))
 
 
+def _chart_context(request: HttpRequest, monitor: Monitor) -> dict[str, Any]:
+    period = request.POST.get("period") or request.GET.get("period", "")
+    chart = response_chart(monitor, period if period in PERIODS else DEFAULT_PERIOD)
+    return {"monitor": monitor, "chart": chart, "periods": PERIODS}
+
+
 def _results_context(request: HttpRequest, monitor: Monitor) -> dict[str, Any]:
     return {
-        "monitor": monitor,
+        **_chart_context(request, monitor),
         "page": _results_page(request, monitor),
         "stats": _stats(monitor),
+        "uptime_bar": uptime_bar(daily_history([monitor.pk])[monitor.pk]),
         "incidents": monitor.incidents.order_by("-started_at")[:RECENT_INCIDENTS],  # type: ignore[attr-defined]
     }
 
@@ -110,6 +119,9 @@ def dashboard(request: HttpRequest) -> HttpResponse:
 @login_required
 def monitor_detail(request: HttpRequest, pk: int) -> HttpResponse:
     monitor = _owned(request, pk)
+    if _is_htmx(request) and request.headers.get("HX-Target") == "response-chart":
+        context = _chart_context(request, monitor)
+        return render(request, "monitors/partials/response_chart.html", context)
     context = _results_context(request, monitor)
     context["channels"] = monitor.channels.defer("config").order_by("name")  # type: ignore[attr-defined]
     if _is_htmx(request) and request.headers.get("HX-Target") == "results-section":

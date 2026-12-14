@@ -157,6 +157,12 @@ Discord and Slack rules:
 - A new feature is not done until its strings have Turkish translations. CI fails on missing or fuzzy entries in `tr`.
 - Logs, exceptions, admin-only debug output and code comments stay English only.
 
+### 5.10 Charts (v0.2)
+- Inline SVG from the server (`checks/charts.py` and the templates): no chart library, and no inline styles because of the CSP.
+- Positions reach the templates as strings with a decimal point. A template would localize a number ("12,5"), which SVG does not understand.
+- `checks/history.py` is the only source of past uptime: `DailyStat` for finished days, raw results for the days after it.
+- Color never carries a meaning alone: every chart has a legend and tooltips that also work with the keyboard. On the monitor page a table holds the same data.
+
 ## 6. Data model
 
 | Table | Key points | Version |

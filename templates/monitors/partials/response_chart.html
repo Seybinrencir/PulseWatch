@@ -1,0 +1,73 @@
+{# `chart` comes from checks.charts.response_chart; static/js/charts.js adds the tooltips. #}
+{% load i18n %}
+<section id="response-chart" class="mt-8 [&.htmx-request]:opacity-60" aria-labelledby="response-chart-title">
+  {# "Check now" and the pages of the history redraw everything; they send the period along. #}
+  <input type="hidden" id="chart-period" name="period" value="{{ chart.period }}">
+  <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <h2 id="response-chart-title" class="text-lg font-semibold">{% translate "Response time" %}</h2>
+    <nav class="flex gap-1" aria-label="{% translate 'Period' %}">
+      {% for key, period in periods.items %}
+        <a class="btn btn-sm{% if key == chart.period %} btn-current{% endif %}"{% if key == chart.period %} aria-current="true"{% endif %}
+           href="?period={{ key }}" hx-get="{% url 'monitors:detail' monitor.pk %}?period={{ key }}"
+           hx-target="#response-chart" hx-swap="outerHTML" hx-indicator="#response-chart">{{ period.label }}</a>
+      {% endfor %}
+    </nav>
+  </div>
+  <div class="card p-4">
+    {% if chart.lines or chart.dots %}
+      <div class="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-slate-500">
+        <p>{{ chart.caption }}</p>
+        {% if chart.outages %}<p class="flex items-center gap-1.5"><svg class="size-2.5" aria-hidden="true"><rect class="fill-red-200" width="100%" height="100%" rx="2"/></svg>{% translate "Down" %}</p>{% endif %}
+      </div>
+      {# The margins hold the axis labels, which are drawn outside the plot area. #}
+      <div class="relative mt-4 mb-7 ml-9" data-chart>
+        <svg class="chart h-48" role="img" tabindex="0" aria-label="{{ chart.summary }}">
+          {% for outage in chart.outages %}<rect class="fill-red-200 stroke-red-200 stroke-2" x="{{ outage.left }}%" width="{{ outage.width }}%" height="100%"/>{% endfor %}
+          <g class="fill-slate-500 text-xs tabular-nums">
+            {% for tick in chart.y_ticks %}
+              <line class="stroke-slate-200" x2="100%" y1="{{ tick.position }}%" y2="{{ tick.position }}%"/>
+              <text x="-8" y="{{ tick.position }}%" dy="0.35em" text-anchor="end">{{ tick.label }}</text>
+            {% endfor %}
+            {% for tick in chart.x_ticks %}<text{% if tick.minor %} class="max-sm:hidden"{% endif %} x="{{ tick.position }}%" y="100%" dy="1.6em" text-anchor="middle">{{ tick.label }}</text>{% endfor %}
+          </g>
+          <svg class="overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none">
+            {% for line in chart.lines %}<path class="fill-none stroke-blue-600 stroke-2" d="{{ line }}" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>{% endfor %}
+          </svg>
+          {% for x, y in chart.dots %}<circle class="fill-blue-600" cx="{{ x }}%" cy="{{ y }}%" r="2.5"/>{% endfor %}
+          <g data-cursor visibility="hidden">
+            <line class="stroke-slate-400" y2="100%"/>
+            <circle class="fill-blue-600 stroke-white stroke-2" r="5"/>
+          </g>
+          {% for point in chart.points %}<rect class="fill-transparent" data-point data-x="{{ point.center }}" data-y="{{ point.height }}" x="{{ point.left }}%" width="{{ chart.width }}%" height="100%"><title>{{ point.title }}</title></rect>{% endfor %}
+        </svg>
+      </div>
+      <details class="text-sm">
+        <summary class="cursor-pointer text-blue-600 select-none">{% translate "Show as table" %}</summary>
+        <div class="mt-2 max-h-72 overflow-auto rounded-md border border-slate-200">
+          <table class="data-table tabular-nums">
+            <thead>
+              <tr>
+                <th>{% translate "Time" %}</th>
+                <th>{% translate "Response" %}</th>
+                <th>{% translate "Failed" %}</th>
+                <th>{% translate "Checks" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for point in chart.points reversed %}
+                <tr>
+                  <td class="whitespace-nowrap">{{ point.when }}</td>
+                  <td class="whitespace-nowrap">{% if point.slot.avg_ms is not None %}{{ point.slot.avg_ms }} ms{% else %}—{% endif %}</td>
+                  <td>{{ point.slot.failed }}</td>
+                  <td>{{ point.slot.total }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    {% else %}
+      <p class="text-sm text-slate-500">{% translate "No successful checks in this period." %}</p>
+    {% endif %}
+  </div>
+</section>
