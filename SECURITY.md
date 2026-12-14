@@ -18,11 +18,11 @@ Only the latest release gets security fixes.
 - **Leaked database.** Custom monitor headers and channel settings (bot tokens, webhook URLs and secrets) are encrypted with `FERNET_KEY`. Passwords are stored as hashes.
 - **Password guessing.** After 5 failed logins for a username from one address, further attempts are refused for 5 minutes.
 - **Script injection.** A strict Content-Security-Policy allows no inline scripts and no other hosts.
-- **Talkative status pages** *(v0.2)*. Visitors see the names, states and times of the monitors you choose, never URLs, hosts or error details. A private page opens only with its link. The link's token is stored as a hash, and it is sent so that it does not appear in access logs.
+- **Talkative status pages.** Visitors see the names, states and times of the monitors you choose, never URLs, hosts or error details. A private page opens only with its link. The link's token is stored as a hash, and it is sent so that it does not appear in access logs.
 
 ## What you need to take care of
 
-- Create the administrator account right after the first start. Until then, whoever opens PulseWatch first can do it *(v0.2)*.
+- Create the administrator account right after the first start. Until then, whoever opens PulseWatch first can do it.
 - Keep `.env` private and back it up separately from the database. Without `FERNET_KEY`, the encrypted settings cannot be recovered.
 - Use HTTPS if PulseWatch is reachable from the internet: put a reverse proxy in front of it and set `SECURE_COOKIES=true`, `CSRF_TRUSTED_ORIGINS` and `TRUSTED_PROXY_COUNT` in `.env`.
 - Everyone who can log in can make the server send requests. Only give accounts to people you trust, especially with `PULSEWATCH_ALLOW_PRIVATE_TARGETS=true`.
