@@ -14,6 +14,7 @@ from django.utils.translation import gettext_lazy as _
 from pulsewatch.accounts.models import User
 from pulsewatch.monitors.models import Monitor
 
+from .channels import discord, slack
 from .models import NotificationChannel
 
 MAX_RECIPIENTS = 20
@@ -208,6 +209,59 @@ class TelegramChannelForm(ChannelForm):
         return {"bot_token": token, "chat_id": self.cleaned_data["chat_id"]}
 
 
+class ChatWebhookForm(ChannelForm):
+    """The webhook URL of a chat service. Whoever knows it can post, so it is a secret."""
+
+    config_field_names = ("webhook_url",)
+    url_pattern: re.Pattern[str]
+    url_start: str
+
+    webhook_url = forms.CharField(label=_("Webhook URL"), max_length=500, widget=_secret_input())
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        field = self.fields["webhook_url"]
+        if self.instance.pk and self.instance.config.get("webhook_url"):
+            field.required = False
+            field.help_text = _("A webhook URL is saved. Leave empty to keep it.")
+        else:
+            field.help_text = _("Stored encrypted. It starts with %(start)s") % {
+                "start": self.url_start
+            }
+
+    def clean_webhook_url(self) -> str:
+        url: str = self.cleaned_data["webhook_url"]
+        if url and not self.url_pattern.fullmatch(url):
+            raise ValidationError(
+                _("Enter the whole webhook URL. It starts with %(start)s"),
+                params={"start": self.url_start},
+            )
+        return url
+
+    def build_config(self) -> dict[str, Any]:
+        url = self.cleaned_data["webhook_url"] or self.instance.config["webhook_url"]
+        return {"webhook_url": url}
+
+
+class DiscordChannelForm(ChatWebhookForm):
+    kind = NotificationChannel.Kind.DISCORD
+    url_pattern = discord.WEBHOOK_URL
+    url_start = "https://discord.com/api/webhooks/"
+
+
+class SlackChannelForm(ChatWebhookForm):
+    kind = NotificationChannel.Kind.SLACK
+    url_pattern = slack.WEBHOOK_URL
+    url_start = "https://hooks.slack.com/services/"
+
+
 CHANNEL_FORMS: dict[str, type[ChannelForm]] = {
-    form.kind.value: form for form in (EmailChannelForm, WebhookChannelForm, TelegramChannelForm)
+    form.kind.value: form
+    for form in (
+        EmailChannelForm,
+        WebhookChannelForm,
+        TelegramChannelForm,
+        DiscordChannelForm,
+        SlackChannelForm,
+    )
 }

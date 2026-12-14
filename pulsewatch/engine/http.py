@@ -5,7 +5,7 @@ import time
 import httpx
 
 from .netguard import FetchError, NetPolicy, Resolver, guarded_request
-from .types import CheckOutcome, CheckSpec, ErrorType
+from .types import CheckOutcome, ErrorType, HttpCheckSpec
 
 # Headers the engine controls; user-supplied values for these are ignored.
 _RESERVED_HEADERS = frozenset({"host", "content-length", "transfer-encoding", "accept-encoding"})
@@ -13,7 +13,7 @@ _METHODS_WITH_BODY = frozenset({"POST", "PUT", "PATCH"})
 
 
 def run_http_check(
-    spec: CheckSpec,
+    spec: HttpCheckSpec,
     policy: NetPolicy,
     *,
     resolver: Resolver | None = None,
@@ -45,13 +45,7 @@ def run_http_check(
             transport=transport,
         )
     except FetchError as exc:
-        elapsed = round((time.monotonic() - started) * 1000)
-        return CheckOutcome(
-            ok=False,
-            response_ms=elapsed if exc.error_type == ErrorType.TIMEOUT else None,
-            error_type=exc.error_type,
-            error_detail=exc.detail,
-        )
+        return exc.outcome(started)
 
     if result.status_code != spec.expected_status:
         return CheckOutcome(

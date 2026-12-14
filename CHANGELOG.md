@@ -6,6 +6,38 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- TCP port monitors: a check opens a connection to a host and port.
+- SSL certificate monitors: a check fails when the certificate expires in fewer days than you
+  set (14 by default), has expired, is not trusted or belongs to another host. The dashboard
+  shows the days left.
+- Notifications to Discord and Slack, through the webhook of a channel.
+- Webhook messages carry `host` and `port` in `monitor`. They are `null` for HTTP monitors;
+  for TCP and SSL monitors `url` is `null` instead.
+- Charts on the page of a monitor: the uptime on each of the last 90 days, and the response
+  time over 24 hours, 7 days or 90 days with the outages marked.
+- Status pages: people without an account see the state, the uptime and the recent incidents
+  of the monitors you choose, but never their addresses or the cause of an outage. A page is
+  public or needs a private link, which you can replace.
+- First-run wizard: a new installation asks for the administrator account in the browser,
+  then helps to add a monitor and a notification channel. `createsuperuser` still works.
+
+### Changed
+
+- Uptime is rounded down instead of to the nearest number: 100% now means that not one check
+  failed.
+
+### Fixed
+
+- The dashboard could appear without its styles and menu when the browser took it from its
+  cache, for example after reopening a closed tab.
+
+### Security
+
+- The cloud metadata address `fd00:ec2::254` is also blocked when it is written with a zone
+  ID (`fd00:ec2::254%1`). This only affected installations that allow private targets.
+
 ## [0.1.0] - 2026-12-12
 
 The first release.

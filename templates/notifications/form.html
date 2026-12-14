@@ -17,6 +17,25 @@
       <li>{% translate "Enter both below, save, then press “Send test notification”." %}</li>
     </ol>
   </div>
+{% elif form.kind == "discord" and not channel %}
+  <div class="alert mb-6 max-w-2xl">
+    <p class="font-semibold">{% translate "Setting up Discord" %}</p>
+    <ol class="mt-2 list-decimal space-y-1 pl-5">
+      <li>{% translate "In Discord, open the settings of the channel that should get the messages and choose “Integrations”." %}</li>
+      <li>{% translate "Create a webhook and copy its URL." %}</li>
+      <li>{% translate "Paste the URL below, save, then press “Send test notification”." %}</li>
+    </ol>
+  </div>
+{% elif form.kind == "slack" and not channel %}
+  <div class="alert mb-6 max-w-2xl">
+    <p class="font-semibold">{% translate "Setting up Slack" %}</p>
+    <ol class="mt-2 list-decimal space-y-1 pl-5">
+      <li>{% translate "Create an app for your workspace at this address:" %} <a class="text-blue-600 hover:underline" href="https://api.slack.com/apps" rel="noreferrer">https://api.slack.com/apps</a></li>
+      <li>{% translate "Open “Incoming Webhooks” in the settings of the app and turn it on." %}</li>
+      <li>{% translate "Press “Add New Webhook to Workspace”, choose a channel and copy the new webhook URL." %}</li>
+      <li>{% translate "Paste the URL below, save, then press “Send test notification”." %}</li>
+    </ol>
+  </div>
 {% endif %}
 
 <form method="post" class="card max-w-2xl space-y-8" novalidate>

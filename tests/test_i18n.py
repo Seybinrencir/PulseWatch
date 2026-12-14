@@ -4,21 +4,21 @@ from django.conf import settings
 pytestmark = pytest.mark.django_db
 
 
-def test_english_is_the_default(client):
+def test_english_is_the_default(client, user):
     response = client.get("/login/")
 
     assert response["Content-Language"] == "en"
     assert "Log in" in response.content.decode()
 
 
-def test_browser_language_turkish_is_honoured(client):
+def test_browser_language_turkish_is_honoured(client, user):
     response = client.get("/login/", headers={"accept-language": "tr"})
 
     assert response["Content-Language"] == "tr"
     assert "Giriş yap" in response.content.decode()
 
 
-def test_language_button_sets_cookie(client):
+def test_language_button_sets_cookie(client, user):
     response = client.post("/i18n/setlang/", {"language": "tr", "next": "/login/"})
 
     assert response.status_code == 302

@@ -8,7 +8,7 @@ from collections.abc import Callable
 
 from ..messages import Message
 from ..models import NotificationChannel
-from . import email, telegram, webhook
+from . import discord, email, slack, telegram, webhook
 from .base import SendError
 
 __all__ = ["SENDERS", "SendError"]
@@ -17,4 +17,6 @@ SENDERS: dict[str, Callable[[NotificationChannel, Message], None]] = {
     NotificationChannel.Kind.EMAIL: email.send,
     NotificationChannel.Kind.WEBHOOK: webhook.send,
     NotificationChannel.Kind.TELEGRAM: telegram.send,
+    NotificationChannel.Kind.DISCORD: discord.send,
+    NotificationChannel.Kind.SLACK: slack.send,
 }

@@ -1,5 +1,7 @@
 """Login rate limiting and the Content-Security-Policy header (AGENTS.md 5.6)."""
 
+import re
+
 import pytest
 import time_machine
 from django.core.cache import cache
@@ -134,7 +136,7 @@ def test_client_address(settings, proxies, forwarded, expected):
 # --- Content-Security-Policy -------------------------------------------------------
 
 
-@pytest.mark.parametrize("path", ["/login/", "/healthz", "/admin/login/", "/no-such-page"])
+@pytest.mark.parametrize("path", ["/login/", "/setup/", "/healthz", "/admin/login/", "/nothing"])
 def test_every_response_has_a_strict_csp(client, path):
     policy = client.get(path).headers["Content-Security-Policy"]
 
@@ -148,3 +150,20 @@ def test_debug_error_pages_keep_their_styles(client, settings):
 
     assert "Content-Security-Policy" not in client.get("/no-such-page").headers
     assert "Content-Security-Policy" in client.get("/login/").headers
+
+
+def test_templates_have_no_inline_styles_or_scripts(settings):
+    """Browsers would ignore them because of the policy, and no other test would notice."""
+    inline = re.compile(r"<style|\sstyle=|<script(?![^>]*\ssrc=)|\son[a-z]+=", re.IGNORECASE)
+    comment = re.compile(r"{#.*?#}")
+    # Emails are not under the policy; their styles have to be inline.
+    pages = [
+        path
+        for path in (settings.BASE_DIR / "templates").rglob("*.html")
+        if "email" not in path.parts
+    ]
+
+    found = {path.name: inline.findall(comment.sub("", path.read_text("utf-8"))) for path in pages}
+
+    assert len(found) > 20
+    assert {name: matches for name, matches in found.items() if matches} == {}

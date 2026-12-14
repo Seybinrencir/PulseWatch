@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PulseWatch\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-12 15:56+0000\n"
+"POT-Creation-Date: 2026-12-14 13:15+0000\n"
 "Language: tr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -23,9 +23,18 @@ msgstr "Tercihler"
 msgid "Accounts"
 msgstr "Hesaplar"
 
+#, python-format
+msgid "Monitor “%(name)s” created."
+msgstr "“%(name)s” monitörü oluşturuldu."
+
 msgid "Too many failed login attempts. Try again in a few minutes."
 msgstr ""
 "Çok fazla başarısız giriş denemesi. Birkaç dakika sonra tekrar deneyin."
+
+msgid "At least 8 characters, not only numbers and not a common password."
+msgstr ""
+"En az 8 karakter; yalnızca rakamlardan oluşmamalı ve yaygın bir parola "
+"olmamalı."
 
 msgid "language"
 msgstr "dil"
@@ -41,6 +50,48 @@ msgstr "kullanıcılar"
 
 msgid "Checks"
 msgstr "Kontroller"
+
+#. Translators: a day without its year, in Django's date format: "Dec 8" or "8 Ara".
+msgid "M j"
+msgstr "j M"
+
+#, python-format
+msgid "%(failed)d of %(total)d check failed"
+msgid_plural "%(failed)d of %(total)d checks failed"
+msgstr[0] "%(total)d kontrolden %(failed)d tanesi başarısız"
+msgstr[1] "%(total)d kontrolden %(failed)d tanesi başarısız"
+
+#, python-format
+msgid "Uptime of the last %(days)d days: %(uptime)s"
+msgstr "Son %(days)d günün erişilebilirliği: %(uptime)s"
+
+msgid "No data"
+msgstr "Veri yok"
+
+msgid "24 hours"
+msgstr "24 saat"
+
+msgid "Average per 15 minutes, in milliseconds"
+msgstr "15 dakikalık ortalamalar, milisaniye"
+
+msgid "7 days"
+msgstr "7 gün"
+
+msgid "Average per hour, in milliseconds"
+msgstr "Saatlik ortalamalar, milisaniye"
+
+msgid "90 days"
+msgstr "90 gün"
+
+msgid "Average per day, in milliseconds"
+msgstr "Günlük ortalamalar, milisaniye"
+
+#, python-format
+msgid "Response time: %(low)d to %(high)d ms"
+msgstr "Yanıt süresi: %(low)d–%(high)d ms"
+
+msgid "No successful check"
+msgstr "Başarılı kontrol yok"
 
 msgid "Timeout"
 msgstr "Zaman aşımı"
@@ -62,6 +113,9 @@ msgstr "Anahtar kelime bulunamadı"
 
 msgid "Blocked target"
 msgstr "Engellenen hedef"
+
+msgid "Certificate expires soon"
+msgstr "Sertifikanın süresi dolmak üzere"
 
 msgid "monitor"
 msgstr "monitör"
@@ -110,6 +164,11 @@ msgstr "günlük istatistik"
 
 msgid "daily statistics"
 msgstr "günlük istatistikler"
+
+#. Translators: a percentage. Some languages put the sign first.
+#, python-format
+msgid "%(number)s%%"
+msgstr "%%%(number)s"
 
 msgid "Incidents"
 msgstr "Olaylar"
@@ -161,6 +220,9 @@ msgstr "Satır %(line)d: değer çok uzun."
 msgid "At most %(count)d headers are allowed."
 msgstr "En fazla %(count)d başlık eklenebilir."
 
+msgid "Only http:// and https:// URLs can be monitored."
+msgstr "Yalnızca http:// ve https:// adresleri izlenebilir."
+
 #, python-format
 msgid "%(channel)s (off)"
 msgstr "%(channel)s (kapalı)"
@@ -184,6 +246,17 @@ msgstr "Bu metin yoksa kontrol başarısız olur (büyük/küçük harf duyarlı
 msgid "Sent only with POST requests."
 msgstr "Yalnızca POST isteklerinde gönderilir."
 
+msgid "A host name or an IP address."
+msgstr "Sunucu adı veya IP adresi."
+
+msgid "For SSL certificates, empty means 443."
+msgstr "SSL sertifikaları için boş bırakılırsa 443 kullanılır."
+
+msgid "The check fails when the certificate expires in fewer days than this."
+msgstr ""
+"Sertifikanın süresinin dolmasına bundan az gün kaldığında kontrol başarısız "
+"olur."
+
 msgid "At least 30 seconds."
 msgstr "En az 30 saniye."
 
@@ -195,14 +268,17 @@ msgstr ""
 "Şu an tanımlı: %(names)s. Korumak için boş bırakın; buraya yazılanlar mevcut "
 "başlıkların yerini alır."
 
-msgid "Only http:// and https:// URLs can be monitored."
-msgstr "Yalnızca http:// ve https:// adresleri izlenebilir."
-
 msgid "The timeout must be shorter than the interval."
 msgstr "Zaman aşımı, kontrol aralığından kısa olmalıdır."
 
 msgid "Either remove the headers or enter new ones, not both."
 msgstr "Başlıkları ya kaldırın ya da yenilerini girin, ikisini birden değil."
+
+msgid "If this is empty, the host name is used."
+msgstr "Boş bırakılırsa sunucu adı kullanılır."
+
+msgid "Enter only a host name or an IP address, e.g. example.com."
+msgstr "Yalnızca sunucu adı veya IP adresi girin, örn. example.com."
 
 msgid "HTTP(S)"
 msgstr "HTTP(S)"
@@ -261,6 +337,12 @@ msgstr "sunucu"
 msgid "port"
 msgstr "port"
 
+msgid "warn before expiry (days)"
+msgstr "süre dolmadan önce uyar (gün)"
+
+msgid "certificate expires at"
+msgstr "sertifika bitiş tarihi"
+
 msgid "check interval (seconds)"
 msgstr "kontrol aralığı (saniye)"
 
@@ -301,19 +383,12 @@ msgid "A port is required for TCP monitors."
 msgstr "TCP monitörleri için port gereklidir."
 
 #, python-format
-msgid "Monitor “%(name)s” created."
-msgstr "“%(name)s” monitörü oluşturuldu."
-
-#, python-format
 msgid "Monitor “%(name)s” saved."
 msgstr "“%(name)s” monitörü kaydedildi."
 
 #, python-format
 msgid "Monitor “%(name)s” deleted."
 msgstr "“%(name)s” monitörü silindi."
-
-msgid "This monitor type cannot be checked yet."
-msgstr "Bu monitör türü henüz kontrol edilemiyor."
 
 #, python-format
 msgid "Monitor “%(name)s” paused."
@@ -393,6 +468,20 @@ msgstr "Bu, @BotFather'ın verdiği bir bot token'ına benzemiyor."
 msgid "Enter a numeric chat ID or an @channel name."
 msgstr "Sayısal bir sohbet kimliği veya bir @kanal adı girin."
 
+msgid "Webhook URL"
+msgstr "Webhook URL'si"
+
+msgid "A webhook URL is saved. Leave empty to keep it."
+msgstr "Kayıtlı bir webhook URL'si var. Değiştirmemek için boş bırakın."
+
+#, python-format
+msgid "Stored encrypted. It starts with %(start)s"
+msgstr "Şifrelenmiş olarak saklanır. Şununla başlar: %(start)s"
+
+#, python-format
+msgid "Enter the whole webhook URL. It starts with %(start)s"
+msgstr "Webhook URL'sinin tamamını girin. Şununla başlar: %(start)s"
+
 #, python-format
 msgid "UP: %(name)s"
 msgstr "DÜZELDİ: %(name)s"
@@ -439,6 +528,12 @@ msgstr "Webhook"
 
 msgid "Telegram"
 msgstr "Telegram"
+
+msgid "Discord"
+msgstr "Discord"
+
+msgid "Slack"
+msgstr "Slack"
 
 msgid "Language of the messages sent to this channel."
 msgstr "Bu kanala gönderilen mesajların dili."
@@ -517,6 +612,68 @@ msgstr "“%(name)s” kanalına test bildirimi gönderilemedi: %(error)s"
 msgid "Test notification sent to “%(name)s”."
 msgstr "“%(name)s” kanalına test bildirimi gönderildi."
 
+msgid "Status pages"
+msgstr "Durum sayfaları"
+
+msgid "Monitors on this page"
+msgstr "Bu sayfadaki monitörler"
+
+msgid ""
+"Visitors see their names, states, uptime and incidents, but never their "
+"addresses. SSL certificate monitors cannot be added: they go down before the "
+"certificate expires, while the service still works."
+msgstr ""
+"Ziyaretçiler bunların adını, durumunu, erişilebilirliğini ve olaylarını "
+"görür, adreslerini asla görmez. SSL sertifikası monitörleri eklenemez: "
+"sertifikanın süresi dolmadan önce, hizmet hâlâ çalışırken çöktü durumuna "
+"geçerler."
+
+msgid "Everyone can see this page"
+msgstr "Bu sayfayı herkes görebilir"
+
+msgid "The last part of its link: lowercase letters, numbers and hyphens."
+msgstr "Bağlantının son kısmı: küçük harfler (a-z), rakamlar ve tire."
+
+msgid "When this is off, visitors need a private link."
+msgstr ""
+"Kapalıyken ziyaretçiler sayfayı yalnızca özel bir bağlantıyla açabilir."
+
+msgid "title"
+msgstr "başlık"
+
+msgid "address"
+msgstr "adres"
+
+msgid "Another status page already has this address."
+msgstr "Bu adresi başka bir durum sayfası kullanıyor."
+
+msgid "public"
+msgstr "herkese açık"
+
+msgid "status page"
+msgstr "durum sayfası"
+
+msgid "status pages"
+msgstr "durum sayfaları"
+
+msgid "status page monitor"
+msgstr "durum sayfası monitörü"
+
+msgid "status page monitors"
+msgstr "durum sayfası monitörleri"
+
+#, python-format
+msgid "Status page “%(title)s” created."
+msgstr "“%(title)s” durum sayfası oluşturuldu."
+
+#, python-format
+msgid "Status page “%(title)s” saved."
+msgstr "“%(title)s” durum sayfası kaydedildi."
+
+#, python-format
+msgid "Status page “%(title)s” deleted."
+msgstr "“%(title)s” durum sayfası silindi."
+
 msgid "Main"
 msgstr "Ana menü"
 
@@ -574,6 +731,15 @@ msgstr "Beklenen durum kodu"
 
 msgid "Keyword"
 msgstr "Anahtar kelime"
+
+msgid "Warn before expiry"
+msgstr "Süre dolmadan önce uyar"
+
+#, python-format
+msgid "%(counter)s day"
+msgid_plural "%(counter)s days"
+msgstr[0] "%(counter)s gün"
+msgstr[1] "%(counter)s gün"
 
 msgid "Interval"
 msgstr "Aralık"
@@ -665,11 +831,41 @@ msgstr "İlk monitörünüzü ekleyin"
 msgid "%(duration)s (ongoing)"
 msgstr "%(duration)s (sürüyor)"
 
+msgid "expired"
+msgstr "süresi doldu"
+
+#, python-format
+msgid "expires in %(counter)s day"
+msgid_plural "expires in %(counter)s days"
+msgstr[0] "%(counter)s gün içinde doluyor"
+msgstr[1] "%(counter)s gün içinde doluyor"
+
+msgid "Response time"
+msgstr "Yanıt süresi"
+
+msgid "Period"
+msgstr "Dönem"
+
+msgid "Show as table"
+msgstr "Tablo olarak göster"
+
+msgid "Time"
+msgstr "Zaman"
+
+msgid "No successful checks in this period."
+msgstr "Bu dönemde başarılı kontrol yok."
+
 msgid "Not checked yet"
 msgstr "Henüz kontrol edilmedi"
 
 msgid "Uptime (24 h)"
 msgstr "Erişilebilirlik (24 sa)"
+
+msgid "Certificate expires in"
+msgstr "Sertifikanın kalan süresi"
+
+msgid "Expired"
+msgstr "Süresi doldu"
 
 msgid "Avg. response (24 h)"
 msgstr "Ort. yanıt (24 sa)"
@@ -682,9 +878,6 @@ msgstr "Sürüyor"
 
 msgid "Check history"
 msgstr "Kontrol geçmişi"
-
-msgid "Time"
-msgstr "Zaman"
 
 msgid "Status code"
 msgstr "Durum kodu"
@@ -707,6 +900,21 @@ msgstr "Daha eski"
 
 msgid "No checks yet. Press “Check now” to run the first one."
 msgstr "Henüz kontrol yok. İlkini çalıştırmak için “Şimdi kontrol et”e basın."
+
+#, python-format
+msgid "Uptime, last %(days)s day"
+msgid_plural "Uptime, last %(days)s days"
+msgstr[0] "Erişilebilirlik, son %(days)s gün"
+msgstr[1] "Erişilebilirlik, son %(days)s gün"
+
+msgid "Days with failed checks"
+msgstr "Başarısız kontrol olan günler"
+
+msgid "Day"
+msgstr "Gün"
+
+msgid "Uptime"
+msgstr "Erişilebilirlik"
 
 msgid "Delete channel"
 msgstr "Kanalı sil"
@@ -748,6 +956,41 @@ msgid "Enter both below, save, then press “Send test notification”."
 msgstr ""
 "İkisini de aşağıya girip kaydedin, sonra “Test bildirimi gönder”e basın."
 
+msgid "Setting up Discord"
+msgstr "Discord kurulumu"
+
+msgid ""
+"In Discord, open the settings of the channel that should get the messages "
+"and choose “Integrations”."
+msgstr ""
+"Discord'da mesajların gideceği kanalın ayarlarını açın ve “Entegrasyonlar”ı "
+"(Integrations) seçin."
+
+msgid "Create a webhook and copy its URL."
+msgstr "Bir webhook oluşturup URL'sini kopyalayın."
+
+msgid "Paste the URL below, save, then press “Send test notification”."
+msgstr ""
+"URL'yi aşağıya yapıştırıp kaydedin, sonra “Test bildirimi gönder”e basın."
+
+msgid "Setting up Slack"
+msgstr "Slack kurulumu"
+
+msgid "Create an app for your workspace at this address:"
+msgstr "Bu adreste çalışma alanınız için bir uygulama oluşturun:"
+
+msgid "Open “Incoming Webhooks” in the settings of the app and turn it on."
+msgstr ""
+"Uygulamanın ayarlarında “Incoming Webhooks” sayfasını açın ve özelliği "
+"etkinleştirin."
+
+msgid ""
+"Press “Add New Webhook to Workspace”, choose a channel and copy the new "
+"webhook URL."
+msgstr ""
+"“Add New Webhook to Workspace” düğmesine basın, bir kanal seçin ve yeni "
+"webhook URL'sini kopyalayın."
+
 msgid "Add channel:"
 msgstr "Kanal ekle:"
 
@@ -778,6 +1021,32 @@ msgstr "Olay"
 msgid "Next attempt:"
 msgstr "Sonraki deneme:"
 
+#, python-format
+msgid "%(days)s day ago"
+msgid_plural "%(days)s days ago"
+msgstr[0] "%(days)s gün önce"
+msgstr[1] "%(days)s gün önce"
+
+#, python-format
+msgid "%(percent)s uptime"
+msgstr "%(percent)s erişilebilirlik"
+
+msgid "Today"
+msgstr "Bugün"
+
+msgid "Uptime per day"
+msgstr "Günlük erişilebilirlik"
+
+msgid "No failed check"
+msgstr "Başarısız kontrol yok"
+
+msgid "Some checks failed"
+msgstr "Bazı kontroller başarısız"
+
+#, python-format
+msgid "Below 95%%"
+msgstr "%%95'in altında"
+
 msgid "Log in"
 msgstr "Giriş yap"
 
@@ -801,3 +1070,151 @@ msgstr "Parolayı göster"
 
 msgid "Hide password"
 msgstr "Parolayı gizle"
+
+msgid "Welcome to PulseWatch"
+msgstr "PulseWatch'a hoş geldiniz"
+
+msgid "Create the administrator account. You log in with it from now on."
+msgstr ""
+"Yönetici hesabını oluşturun. Bundan sonra bu hesapla giriş yapacaksınız."
+
+msgid "Create account"
+msgstr "Hesap oluştur"
+
+msgid "Setup"
+msgstr "Kurulum"
+
+#, python-format
+msgid "Step %(step)s of 3"
+msgstr "Adım %(step)s / 3"
+
+msgid ""
+"Which website or API should PulseWatch check? You can change the details and "
+"add more later."
+msgstr ""
+"PulseWatch hangi web sitesini veya API'yi kontrol etsin? Ayrıntıları sonra "
+"değiştirebilir, yenilerini ekleyebilirsiniz."
+
+msgid "Skip"
+msgstr "Atla"
+
+msgid "Get notified"
+msgstr "Bildirim alın"
+
+msgid ""
+"Where should PulseWatch send a message when a monitor goes down or recovers?"
+msgstr ""
+"Bir monitör çöktüğünde veya düzeldiğinde PulseWatch nereye mesaj göndersin?"
+
+msgid "Delete status page"
+msgstr "Durum sayfasını sil"
+
+msgid "Its link stops working. The monitors on it stay. This cannot be undone."
+msgstr ""
+"Bağlantısı artık çalışmaz. Üzerindeki monitörler silinmez. Bu işlem geri "
+"alınamaz."
+
+msgid "Edit status page"
+msgstr "Durum sayfasını düzenle"
+
+msgid "Add status page"
+msgstr "Durum sayfası ekle"
+
+msgid "Private link"
+msgstr "Özel bağlantı"
+
+msgid ""
+"The link is shown only once, when it is created. A new link replaces the old "
+"one: whoever uses the old one can no longer see the page."
+msgstr ""
+"Bağlantı yalnızca oluşturulduğunda, bir kez gösterilir. Yeni bağlantı "
+"eskisinin yerine geçer: eskisini kullananlar sayfayı artık göremez."
+
+msgid "Create a new link"
+msgstr "Yeni bağlantı oluştur"
+
+msgid "Title"
+msgstr "Başlık"
+
+msgid "Visible to"
+msgstr "Kimler görebilir"
+
+msgid "Everyone"
+msgstr "Herkes"
+
+msgid "No status pages yet."
+msgstr "Henüz durum sayfası yok."
+
+msgid ""
+"A status page shows others which of your services are up. They need no "
+"account."
+msgstr ""
+"Durum sayfası, hangi hizmetlerinizin çalıştığını başkalarına gösterir. Hesap "
+"açmaları gerekmez."
+
+msgid "Private status page"
+msgstr "Özel durum sayfası"
+
+msgid "To see this page, open the private link that its owner gave you."
+msgstr "Bu sayfayı görmek için sahibinin size verdiği özel bağlantıyı açın."
+
+msgid ""
+"This link does not work. Maybe a new one has replaced it: ask the owner of "
+"the page."
+msgstr ""
+"Bu bağlantı çalışmıyor. Yerine yenisi oluşturulmuş olabilir: sayfanın "
+"sahibine sorun."
+
+msgid "Open"
+msgstr "Aç"
+
+msgid "All services are up"
+msgstr "Tüm hizmetler çalışıyor"
+
+msgid "Some services are down"
+msgstr "Bazı hizmetler çalışmıyor"
+
+msgid "All services are down"
+msgstr "Hiçbir hizmet çalışmıyor"
+
+msgid "No current data"
+msgstr "Güncel veri yok"
+
+msgid "Service"
+msgstr "Hizmet"
+
+#, python-format
+msgid "No incidents in the last %(days)s day."
+msgid_plural "No incidents in the last %(days)s days."
+msgstr[0] "Son %(days)s günde olay yok."
+msgstr[1] "Son %(days)s günde olay yok."
+
+msgid "There are no services on this page yet."
+msgstr "Bu sayfada henüz hizmet yok."
+
+#, python-format
+msgid ""
+"Updated at %(time)s, then every minute. Times are in the %(TIME_ZONE)s time "
+"zone."
+msgstr ""
+"Son güncelleme: %(time)s. Sayfa her dakika yenilenir. Saat dilimi: "
+"%(TIME_ZONE)s."
+
+#, python-format
+msgid "Everyone who has this link can see “%(title)s”."
+msgstr "Bu bağlantıya sahip olan herkes “%(title)s” sayfasını görebilir."
+
+msgid ""
+"Copy it now, because it is not shown again. If you lose it, create a new one."
+msgstr ""
+"Şimdi kopyalayın, çünkü bir daha gösterilmez. Kaybederseniz yenisini "
+"oluşturun."
+
+msgid "Copied"
+msgstr "Kopyalandı"
+
+msgid "Copy"
+msgstr "Kopyala"
+
+msgid "Done"
+msgstr "Tamam"

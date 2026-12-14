@@ -1,6 +1,7 @@
 """checks app: CheckResult and the run_check service. Never touches the network."""
 
 import logging
+import socket
 from datetime import timedelta
 
 import httpx
@@ -9,9 +10,11 @@ import respx
 from django.core.exceptions import ImproperlyConfigured
 from django.utils import timezone
 
+from pulsewatch.checks import services
 from pulsewatch.checks.models import CheckResult
-from pulsewatch.checks.services import UnsupportedMonitorType, build_spec, net_policy, run_check
-from pulsewatch.engine.types import ErrorType
+from pulsewatch.checks.services import http_spec, net_policy, run_check
+from pulsewatch.engine import netguard
+from pulsewatch.engine.types import CheckOutcome, ErrorType, SslCheckSpec
 from pulsewatch.incidents.models import Incident
 from pulsewatch.monitors.models import Monitor
 from tests.engine.conftest import PUBLIC_IP, FakeResolver, respond
@@ -148,7 +151,7 @@ def test_keyword_monitor_checks_keyword(user, check, router):
 def test_keyword_is_ignored_for_plain_http_monitors(user):
     monitor = make_monitor(user, keyword="left over from an earlier type")
 
-    assert build_spec(monitor).keyword == ""
+    assert http_spec(monitor).keyword == ""
 
 
 def test_spec_uses_monitor_settings_and_user_agent(user, settings):
@@ -160,7 +163,7 @@ def test_spec_uses_monitor_settings_and_user_agent(user, settings):
         timeout_s=7,
     )
 
-    spec = build_spec(monitor)
+    spec = http_spec(monitor)
 
     assert spec.url == "https://example.com/"
     assert spec.method == "POST"
@@ -210,13 +213,105 @@ def test_net_policy_defaults():
     assert policy.allowlist == ()
 
 
-@pytest.mark.parametrize("monitor_type", [Monitor.Type.TCP, Monitor.Type.SSL])
-def test_tcp_and_ssl_are_not_supported_yet(user, check, monitor_type):
-    monitor = make_monitor(user, type=monitor_type, url="", host="example.com", port=443)
+# --- TCP and SSL ---------------------------------------------------------------------
 
-    with pytest.raises(UnsupportedMonitorType):
-        check(monitor)
-    assert not CheckResult.objects.exists()
+
+def test_tcp_monitor_opens_a_connection(user, check, monkeypatch):
+    opened = []
+
+    def create_connection(address, timeout):
+        opened.append(address)
+        return socket.socket()
+
+    monkeypatch.setattr(netguard.socket, "create_connection", create_connection)
+    monitor = make_monitor(user, type=Monitor.Type.TCP, url="", host="example.com", port=5432)
+
+    result = check(monitor)
+
+    assert opened == [(PUBLIC_IP, 5432)]
+    assert result.ok is True
+    assert result.response_ms is not None
+    assert result.status_code is None
+    assert monitor.state == Monitor.State.UP
+
+
+def test_tcp_monitor_obeys_the_target_policy(user, check):
+    monitor = make_monitor(user, type=Monitor.Type.TCP, url="", host="nas.lan", port=22)
+
+    assert check(monitor).error_type == CheckResult.Error.BLOCKED
+
+
+@pytest.fixture
+def ssl_engine(monkeypatch):
+    """Replaces the certificate check; `outcomes` are returned one after the other."""
+
+    class Engine:
+        specs: list[SslCheckSpec] = []
+        outcomes: list[CheckOutcome] = []
+
+        def __call__(self, spec, policy, *, resolver=None):
+            self.specs.append(spec)
+            return self.outcomes.pop(0)
+
+    engine = Engine()
+    monkeypatch.setattr(services, "run_ssl_check", engine)
+    return engine
+
+
+def test_ssl_monitor_remembers_when_the_certificate_expires(user, check, ssl_engine):
+    monitor = make_monitor(
+        user, type=Monitor.Type.SSL, url="", host="example.com", port=8443, cert_expiry_days=21
+    )
+    expires_at = timezone.now() + timedelta(days=60)
+    ssl_engine.outcomes = [
+        CheckOutcome(ok=True, response_ms=30, cert_expires_at=expires_at),
+        CheckOutcome(ok=False, error_type=ErrorType.TLS, error_detail="certificate has expired"),
+    ]
+
+    check(monitor)
+
+    assert ssl_engine.specs == [
+        SslCheckSpec(host="example.com", port=8443, cert_expiry_days=21, timeout_s=10.0)
+    ]
+    assert monitor.cert_expires_at == expires_at
+    monitor.refresh_from_db()
+    assert monitor.cert_expires_at == expires_at
+
+    check(monitor)  # no trusted certificate any more: the old date would mislead
+
+    assert monitor.cert_expires_at is None
+    monitor.refresh_from_db()
+    assert monitor.cert_expires_at is None
+
+
+def test_expiring_certificate_opens_an_incident(user, check, ssl_engine):
+    monitor = make_monitor(
+        user, type=Monitor.Type.SSL, url="", host="example.com", port=443, fail_threshold=1
+    )
+    soon = timezone.now() + timedelta(days=5)
+    ssl_engine.outcomes = [
+        CheckOutcome(
+            ok=False,
+            response_ms=30,
+            error_type=ErrorType.CERT_EXPIRING,
+            error_detail="expires in 5 days, on 2026-12-19",
+            cert_expires_at=soon,
+        ),
+        CheckOutcome(ok=True, response_ms=30, cert_expires_at=soon + timedelta(days=90)),
+    ]
+
+    result = check(monitor)
+
+    assert result.get_error_type_display() == "Certificate expires soon"
+    incident = Incident.objects.get()
+    assert incident.cause == CheckResult.Error.CERT_EXPIRING
+    assert monitor.state == Monitor.State.DOWN
+
+    check(monitor)  # renewed
+
+    incident.refresh_from_db()
+    assert incident.resolved_at is not None
+    assert monitor.state == Monitor.State.UP
 
 
 def test_log_line_has_no_url(user, check, router, caplog):

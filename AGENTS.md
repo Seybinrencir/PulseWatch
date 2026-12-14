@@ -78,7 +78,7 @@ Ask the user before adding a new app or top-level folder.
 - Tasks are idempotent and use `acks_late`.
 
 ### 5.3 netguard (SSRF protection)
-Every HTTP check **and** every outbound notification request (webhook, Telegram) goes through `engine/netguard.py`. Direct calls such as `httpx.get(...)` are forbidden.
+Every check **and** every outbound notification request (webhook, Telegram, Discord, Slack) goes through `engine/netguard.py`: HTTP requests through `guarded_request`, TCP and SSL checks through `guarded_connect` (steps 2–4 below, then the bare socket). Direct calls such as `httpx.get(...)` or `socket.create_connection(...)` are forbidden.
 
 1. Only `http` and `https` schemes.
 2. Resolve the host and collect all A and AAAA records.
@@ -86,7 +86,7 @@ Every HTTP check **and** every outbound notification request (webhook, Telegram)
 4. Connect to the validated IP; send the Host header and TLS SNI with the original hostname (DNS rebinding protection, custom httpx transport).
 5. Follow redirects manually, at most 5; every hop repeats steps 1–4.
 6. Stream the response body, read at most 1 MB; total time is bounded by the timeout.
-7. Classify the result with `error_type`: `timeout`, `dns`, `tls`, `refused`, `status`, `keyword`, `blocked`.
+7. Classify the result with `error_type`: `timeout`, `dns`, `tls`, `refused`, `status`, `keyword`, `blocked`, `cert_expiring`.
 
 | Target | Default | Setting |
 | --- | --- | --- |
@@ -109,13 +109,14 @@ Every HTTP check **and** every outbound notification request (webhook, Telegram)
 - One "down" and one "up" notification per incident (optional reminder every N hours while down).
 - Every channel has a "Send test notification" action in the UI.
 
-Channels in v0.1:
+Channels:
 
 | Channel | Config (Fernet-encrypted) | Notes |
 | --- | --- | --- |
 | Email | recipient list; SMTP settings come from `.env` | Plain text + HTML body |
 | Webhook | URL, optional secret | JSON body, HMAC-SHA256 signature in `X-PulseWatch-Signature` |
 | Telegram | bot token, chat ID | See below |
+| Discord, Slack (v0.2) | webhook URL | See below |
 
 Telegram rules:
 - Use the Bot API `sendMessage` endpoint (`https://api.telegram.org/bot<token>/sendMessage`) with `chat_id`, `text`, `parse_mode=HTML`. Escape monitor names and URLs before inserting them into HTML.
@@ -125,12 +126,19 @@ Telegram rules:
 - No polling, no webhooks *from* Telegram, no third-party Telegram library in v0.1: one HTTP call through netguard is enough.
 - README explains setup: create a bot with BotFather, get the chat ID, paste both into the channel form, press "Send test notification".
 
+Discord and Slack rules:
+- One POST to the webhook URL of a channel. Only the official hosts are accepted (pattern in each channel module).
+- The webhook URL is a secret like the bot token: never send it back to the browser, log it or put it into `last_error`.
+- Escape names and details for the markup of the service, and allow no mentions.
+- Honor the `Retry-After` header of a `429`; treat `400`/`401`/`403`/`404`/`410` as permanent failures. Discord restricts clients that keep calling a deleted webhook.
+
 ### 5.6 Security
 - Minimum check interval is 30 seconds (validated in the model and the form).
 - User-Agent: `PulseWatch/<version> (+repo URL)`.
 - Secrets (monitor `headers`, channel `config` incl. Telegram bot tokens) are Fernet-encrypted; the key comes from `.env`.
 - Tokens (API, status page) are stored only as hashes.
 - Login rate limiting, Django CSRF, an HTMX-compatible CSP.
+- While there is no user, the login page leads to the first-run wizard (`/setup/`). It creates the administrator and is closed for good as soon as there is a user.
 - Never write secrets to logs, error messages or `error_detail`.
 
 ### 5.7 Data retention
@@ -150,15 +158,27 @@ Telegram rules:
 - A new feature is not done until its strings have Turkish translations. CI fails on missing or fuzzy entries in `tr`.
 - Logs, exceptions, admin-only debug output and code comments stay English only.
 
+### 5.9 Status pages (v0.2)
+- Visitors see names, states, uptime and incident times of the chosen monitors. Never a URL, host, `error_type`, `error_detail` or the owner.
+- A private page is open to its owner and to sessions that hold the current token hash. Everyone else gets a 403 that does not even contain the title.
+- The private link is `/status/<slug>/#<token>`. Browsers do not send the part after `#`, so the token stays out of access logs; `static/js/status-access.js` posts it. The link is shown once; a new one ends the old one and its sessions.
+- SSL monitors are not shown: they go down before the certificate expires, while the service still works.
+
+### 5.10 Charts (v0.2)
+- Inline SVG from the server (`checks/charts.py` and the templates): no chart library, and no inline styles because of the CSP.
+- Positions reach the templates as strings with a decimal point. A template would localize a number ("12,5"), which SVG does not understand.
+- `checks/history.py` is the only source of past uptime: `DailyStat` for finished days, raw results for the days after it.
+- Color never carries a meaning alone: every chart has a legend and tooltips that also work with the keyboard. On the monitor page a table holds the same data.
+
 ## 6. Data model
 
 | Table | Key points | Version |
 | --- | --- | --- |
-| `Monitor` | owner, type (http/keyword/tcp/ssl), interval_s ≥ 30, thresholds, counters, state (unknown/up/down/paused), next_check_at. Index `(is_active, next_check_at)`. Encrypted headers | v0.1 |
+| `Monitor` | owner, type (http/keyword/tcp/ssl), interval_s ≥ 30, thresholds, counters, state (unknown/up/down/paused), next_check_at. Index `(is_active, next_check_at)`. Encrypted headers. SSL (v0.2): cert_expiry_days, cert_expires_at (null when the last check saw no trusted certificate) | v0.1 |
 | `CheckResult` | BigAutoField; ok, status_code, response_ms, error_type, error_detail (truncated). Index `(monitor, checked_at DESC)` | v0.1 |
 | `DailyStat` | total, ok_count, avg_ms, p95_ms. Unique `(monitor, day)` | v0.1 |
 | `Incident` | started_at, resolved_at, cause, first/last_failure. Partial unique index | v0.1 |
-| `NotificationChannel` | owner, kind (email/webhook/telegram; discord/slack in v0.2), name, language (en/tr), config (Fernet JSON), is_active | v0.1 |
+| `NotificationChannel` | owner, kind (email/webhook/telegram/discord/slack), name, language (en/tr), config (Fernet JSON), is_active | v0.1 |
 | `MonitorChannel` | monitor ↔ channel | v0.1 |
 | `NotificationDelivery` | outbox: event, status, attempts, next_attempt_at, last_error | v0.1 |
 | `StatusPage` + `StatusPageMonitor` | slug, is_public, access_token_hash | v0.2 |

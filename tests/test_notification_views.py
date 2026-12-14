@@ -7,7 +7,7 @@ from django.utils import timezone
 from pulsewatch.incidents.models import Incident
 from pulsewatch.monitors.models import Monitor
 from pulsewatch.notifications.models import NotificationChannel, NotificationDelivery
-from tests.conftest import BOT_TOKEN
+from tests.conftest import BOT_TOKEN, DISCORD_URL, SLACK_URL
 from tests.engine.conftest import respond
 from tests.test_monitor_views import form_data as monitor_form_data
 
@@ -80,7 +80,7 @@ def test_unknown_kind_is_404(logged_in):
 # --- Create and edit ---------------------------------------------------------------
 
 
-@pytest.mark.parametrize("kind", ["email", "webhook", "telegram"])
+@pytest.mark.parametrize("kind", NotificationChannel.Kind.values)
 def test_forms_render_in_both_languages(logged_in, user, monitor, kind):
     for language, title in (("en", "Add channel"), ("tr", "Kanal ekle")):
         user.language = language
@@ -97,6 +97,26 @@ def test_create_telegram_channel(logged_in, user, monitor):
     assert channel.kind == "telegram"
     assert channel.config == {"bot_token": BOT_TOKEN, "chat_id": "-100123"}
     assert list(channel.monitors.all()) == [monitor]
+
+
+@pytest.mark.parametrize(
+    ("kind", "url"),
+    [
+        ("discord", DISCORD_URL),
+        ("discord", DISCORD_URL.replace("discord.com", "discordapp.com")),
+        ("discord", DISCORD_URL.replace("discord.com/api", "ptb.discord.com/api/v10")),
+        ("slack", SLACK_URL),
+        ("slack", SLACK_URL.replace("slack.com", "slack-gov.com")),
+    ],
+)
+def test_create_discord_and_slack_channels(logged_in, kind, url):
+    data = {"name": "Chat", "language": "en", "webhook_url": f" {url} "}
+
+    logged_in.post(f"{LIST}new/{kind}/", data)
+
+    channel = NotificationChannel.objects.get()
+    assert channel.kind == kind
+    assert channel.config == {"webhook_url": url}
 
 
 def test_create_email_channel_cleans_recipients(logged_in):
@@ -128,6 +148,21 @@ def test_create_email_channel_cleans_recipients(logged_in):
         ),
         ("telegram", {"bot_token": BOT_TOKEN, "chat_id": "my chat"}, "Enter a numeric chat ID"),
         ("telegram", {"chat_id": "1"}, "This field is required."),
+        ("discord", {}, "This field is required."),
+        ("discord", {"webhook_url": SLACK_URL}, "Enter the whole webhook URL."),
+        ("discord", {"webhook_url": f"{DISCORD_URL}/../../x"}, "Enter the whole webhook URL."),
+        (
+            "discord",
+            {"webhook_url": DISCORD_URL.replace("discord.com", "discord.com.evil.example")},
+            "Enter the whole webhook URL.",
+        ),
+        (
+            "discord",
+            {"webhook_url": DISCORD_URL.replace("https:", "http:")},
+            "Enter the whole webhook URL.",
+        ),
+        ("slack", {"webhook_url": DISCORD_URL}, "Enter the whole webhook URL."),
+        ("slack", {"webhook_url": f"{SLACK_URL}?x=1"}, "Enter the whole webhook URL."),
     ],
 )
 def test_invalid_input(logged_in, kind, data, error):
@@ -162,6 +197,27 @@ def test_saved_secrets_are_kept_and_never_shown(logged_in, make_channel):
     webhook.refresh_from_db()
     assert telegram.config == {"bot_token": BOT_TOKEN, "chat_id": "42"}
     assert webhook.config == {"url": "https://hooks.example.com/new", "secret": "s3cret-value"}
+
+
+@pytest.mark.parametrize(("kind", "url"), [("discord", DISCORD_URL), ("slack", SLACK_URL)])
+def test_saved_chat_webhook_is_kept_and_never_shown(logged_in, make_channel, kind, url):
+    channel = make_channel(kind)
+    edit = reverse("notifications:edit", args=[channel.pk])
+    data = {"name": "Renamed", "language": "en", "webhook_url": ""}
+
+    token = url.rpartition("/")[2]
+    assert token not in logged_in.get(edit).content.decode()
+    wrong = logged_in.post(edit, {**data, "webhook_url": f"{url}/wrong"}).content.decode()
+    assert "Enter the whole webhook URL." in wrong
+    assert token not in wrong
+
+    logged_in.post(edit, data)
+    channel.refresh_from_db()
+    assert (channel.name, channel.config) == ("Renamed", {"webhook_url": url})
+
+    logged_in.post(edit, {**data, "webhook_url": f"{url}New"})
+    channel.refresh_from_db()
+    assert channel.config == {"webhook_url": f"{url}New"}
 
 
 def test_webhook_secret_can_be_removed(logged_in, make_channel):

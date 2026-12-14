@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Setup" %} · PulseWatch{% endblock %}
+
+{% block content %}
+<section class="card mx-auto mt-8 max-w-md">
+  <p class="text-sm text-slate-500">{% blocktranslate %}Step {{ step }} of 3{% endblocktranslate %}</p>
+  {% block step %}{% endblock %}
+</section>
+{% endblock %}

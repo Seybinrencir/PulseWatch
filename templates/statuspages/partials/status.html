@@ -1,0 +1,60 @@
+{# Public: never add a monitor's URL or host, or the cause of an incident. #}
+{% load i18n tz %}
+<div id="status-page" hx-get="{{ status_page.get_absolute_url }}" hx-trigger="every 60s" hx-swap="outerHTML">
+  <p class="overall overall-{{ overall }}">
+    {% if overall == "up" %}{% translate "All services are up" %}
+    {% elif overall == "partial" %}{% translate "Some services are down" %}
+    {% elif overall == "down" %}{% translate "All services are down" %}
+    {% else %}{% translate "No current data" %}{% endif %}
+  </p>
+
+  {% if services %}
+    <ul class="mt-6 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white shadow-xs">
+      {% for monitor, bar in services %}
+        <li class="p-4 sm:px-6">
+          <div class="mb-2 flex items-start justify-between gap-4">
+            <h2 class="min-w-0 font-semibold break-words">{{ monitor.name }}</h2>
+            {% include "monitors/partials/state_badge.html" %}
+          </div>
+          {% include "partials/uptime_bar.html" with show_uptime=True %}
+        </li>
+      {% endfor %}
+    </ul>
+    <div class="mt-3">{% include "partials/uptime_legend.html" %}</div>
+
+    <section class="mt-8" aria-labelledby="incidents-title">
+      <h2 id="incidents-title" class="mb-3 text-lg font-semibold">{% translate "Incidents" %}</h2>
+      {% if incidents %}
+        <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-xs">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>{% translate "Service" %}</th>
+                <th>{% translate "Started" %}</th>
+                <th>{% translate "Resolved" %}</th>
+                <th>{% translate "Duration" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for incident in incidents %}
+                <tr>
+                  <td class="font-medium">{{ incident.monitor.name }}</td>
+                  <td class="whitespace-nowrap">{% include "monitors/partials/time.html" with value=incident.started_at %}</td>
+                  <td class="whitespace-nowrap">{% if incident.resolved_at %}{% include "monitors/partials/time.html" with value=incident.resolved_at %}{% else %}<span class="badge badge-down">{% translate "Ongoing" %}</span>{% endif %}</td>
+                  <td class="whitespace-nowrap">{% include "monitors/partials/incident_duration.html" %}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-sm text-slate-500">{% blocktranslate count days=days %}No incidents in the last {{ days }} day.{% plural %}No incidents in the last {{ days }} days.{% endblocktranslate %}</p>
+      {% endif %}
+    </section>
+  {% else %}
+    <p class="mt-6 text-sm text-slate-500">{% translate "There are no services on this page yet." %}</p>
+  {% endif %}
+
+  {% get_current_timezone as TIME_ZONE %}
+  <p class="mt-8 text-xs text-slate-500">{% blocktranslate with time=now|date:"TIME_FORMAT" %}Updated at {{ time }}, then every minute. Times are in the {{ TIME_ZONE }} time zone.{% endblocktranslate %}</p>
+</div>

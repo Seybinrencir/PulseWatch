@@ -19,21 +19,21 @@ from django.utils.translation import ngettext
 from .models import NotificationChannel, NotificationDelivery
 
 # Monitor URLs can be 2048 characters long; Telegram accepts 4096 for the whole message.
-MAX_SHOWN_URL_LENGTH = 300
+MAX_SHOWN_TARGET_LENGTH = 300
 
 
 @dataclass(frozen=True, slots=True)
 class Message:
     event: str  # "down", "up" or "test"
     title: str
-    url: str  # shortened for display; empty for test messages
+    target: str  # URL or host:port, shortened for display; empty for test messages
     lines: tuple[tuple[str, str], ...]  # (label, value)
     data: dict[str, Any]  # machine-readable part, sent by webhooks
 
     def text(self) -> str:
         parts = [self.title]
-        if self.url:
-            parts.append(self.url)
+        if self.target:
+            parts.append(self.target)
         parts += [f"{label}: {value}" for label, value in self.lines]
         return "\n".join(parts)
 
@@ -43,7 +43,13 @@ def delivery_message(delivery: NotificationDelivery) -> Message:
     incident = delivery.incident
     monitor = incident.monitor
     name = _one_line(monitor.name)
-    url = _without_credentials(monitor.url)
+    address: dict[str, str | int | None]
+    if monitor.is_http:
+        target = _without_credentials(monitor.url)
+        address = {"url": target, "host": None, "port": None}
+    else:
+        target = monitor.target
+        address = {"url": None, "host": monitor.host, "port": monitor.port}
 
     cause = str(incident.get_cause_display())
     if incident.cause_detail:
@@ -66,12 +72,12 @@ def delivery_message(delivery: NotificationDelivery) -> Message:
     return Message(
         event=delivery.event,
         title=title,
-        url=_shorten(url),
+        target=_shorten(target),
         lines=tuple(lines),
         data={
             # The same for every retry, so a receiver can drop duplicates.
             "delivery_id": delivery.pk,
-            "monitor": {"id": monitor.pk, "name": name, "type": monitor.type, "url": url},
+            "monitor": {"id": monitor.pk, "name": name, "type": monitor.type, **address},
             "incident": {
                 "id": incident.pk,
                 "started_at": incident.started_at.isoformat(),
@@ -89,7 +95,7 @@ def preview_message(channel: NotificationChannel) -> Message:
     return Message(
         event="test",
         title=_("PulseWatch test notification"),
-        url="",
+        target="",
         lines=(
             (_("Channel"), _one_line(channel.name)),
             (_("Result"), _("This channel works. You will be notified here.")),
@@ -124,7 +130,7 @@ def _without_credentials(url: str) -> str:
     return urlunsplit(parts._replace(netloc=parts.netloc.rpartition("@")[2]))
 
 
-def _shorten(url: str) -> str:
-    if len(url) <= MAX_SHOWN_URL_LENGTH:
-        return url
-    return url[: MAX_SHOWN_URL_LENGTH - 1] + "…"
+def _shorten(target: str) -> str:
+    if len(target) <= MAX_SHOWN_TARGET_LENGTH:
+        return target
+    return target[: MAX_SHOWN_TARGET_LENGTH - 1] + "…"

@@ -36,7 +36,7 @@ class RetentionReport:
 def run_retention() -> RetentionReport:
     """Roll up and clean up every monitor, paused ones included."""
     today = timezone.localdate()
-    cutoff = _start_of(today - timedelta(days=settings.PULSEWATCH_RETENTION_DAYS))
+    cutoff = start_of_day(today - timedelta(days=settings.PULSEWATCH_RETENTION_DAYS))
     report = RetentionReport()
     for monitor_id in list(Monitor.objects.order_by("pk").values_list("pk", flat=True)):
         try:
@@ -63,7 +63,7 @@ def roll_up(monitor_id: int, today: date) -> int:
     while True:
         pending = results
         if last is not None:
-            pending = results.filter(checked_at__gte=_start_of(last + timedelta(days=1)))
+            pending = results.filter(checked_at__gte=start_of_day(last + timedelta(days=1)))
         # Jumps over days without any check, e.g. while the monitor was paused.
         oldest = pending.values_list("checked_at", flat=True).first()
         if oldest is None:
@@ -89,8 +89,8 @@ def prune(monitor_id: int, cutoff: datetime) -> int:
 def _summarize(monitor_id: int, day: date) -> DailyStat:
     results = CheckResult.objects.filter(
         monitor_id=monitor_id,
-        checked_at__gte=_start_of(day),
-        checked_at__lt=_start_of(day + timedelta(days=1)),
+        checked_at__gte=start_of_day(day),
+        checked_at__lt=start_of_day(day + timedelta(days=1)),
     )
     # Response times of failed checks (timeouts, error pages) would distort the numbers.
     timed = results.filter(ok=True, response_ms__isnull=False)
@@ -111,6 +111,6 @@ def _summarize(monitor_id: int, day: date) -> DailyStat:
     )
 
 
-def _start_of(day: date) -> datetime:
+def start_of_day(day: date) -> datetime:
     """Local midnight. Each day's end is computed the same way, so DST days are right."""
     return timezone.make_aware(datetime.combine(day, time.min))

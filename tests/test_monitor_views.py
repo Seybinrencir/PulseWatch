@@ -202,7 +202,13 @@ def test_url_without_scheme_becomes_https(logged_in):
         ({"url": "ftp://example.com/"}, "url"),
         ({"url": ""}, "url"),
         ({"type": "keyword", "keyword": ""}, "keyword"),
-        ({"type": "tcp"}, "type"),
+        ({"type": "tcp", "port": "22"}, "host"),
+        ({"type": "tcp", "host": "example.com"}, "port"),
+        ({"type": "tcp", "host": "example.com", "port": "70000"}, "port"),
+        ({"type": "tcp", "host": "https://example.com", "port": "443"}, "host"),
+        ({"type": "ssl", "host": "example.com", "cert_expiry_days": ""}, "cert_expiry_days"),
+        ({"type": "ssl", "host": "example.com", "cert_expiry_days": "0"}, "cert_expiry_days"),
+        ({"type": "dns"}, "type"),
         ({"timeout_s": "60", "interval_s": "60"}, "timeout_s"),
         ({"headers_text": "no colon here"}, "headers_text"),
         ({"headers_text": "Host: evil.example"}, "headers_text"),
@@ -215,6 +221,77 @@ def test_invalid_input_is_rejected(logged_in, overrides, field):
     assert response.status_code == 200
     assert field in response.context["form"].errors
     assert not Monitor.objects.exists()
+
+
+def test_create_tcp_monitor(logged_in):
+    response = logged_in.post(
+        reverse("monitors:create"),
+        form_data(type="tcp", url="", host="db.example.com", port="5432"),
+    )
+
+    monitor = Monitor.objects.get()
+    assert response.url == reverse("monitors:detail", args=[monitor.pk])
+    assert (monitor.type, monitor.host, monitor.port) == ("tcp", "db.example.com", 5432)
+
+
+def test_create_ssl_monitor(logged_in):
+    data = form_data(type="ssl", url="", host="example.com", port="", cert_expiry_days="21")
+
+    logged_in.post(reverse("monitors:create"), data)
+
+    monitor = Monitor.objects.get()
+    assert (monitor.host, monitor.port, monitor.cert_expiry_days) == ("example.com", 443, 21)
+
+
+def test_fields_of_other_types_are_ignored(logged_in):
+    # Their inputs are hidden, so an error there could not be seen.
+    data = form_data(
+        type="tcp",
+        host="example.com",
+        port="22",
+        url="ftp://not valid",
+        expected_status="",
+        keyword="left over",
+        headers_text="no colon here",
+        cert_expiry_days="-5",
+    )
+
+    response = logged_in.post(reverse("monitors:create"), data)
+
+    assert response.status_code == 302
+    monitor = Monitor.objects.get()
+    assert (monitor.url, monitor.keyword, monitor.headers) == ("", "", {})
+    assert (monitor.expected_status, monitor.cert_expiry_days) == (200, 14)
+
+
+def test_switching_the_type_keeps_the_fields_of_the_old_one(logged_in, monitor):
+    monitor.headers = {"Authorization": "Bearer keep-me"}
+    monitor.save()
+    url = reverse("monitors:edit", args=[monitor.pk])
+
+    logged_in.post(url, form_data(type="tcp", url="", host="example.com", port="22"))
+
+    monitor.refresh_from_db()
+    assert monitor.target == "example.com:22"
+    assert monitor.url == "https://example.com/"
+    assert monitor.headers == {"Authorization": "Bearer keep-me"}
+
+
+def test_a_new_target_forgets_the_old_certificate(logged_in, user):
+    expires_at = timezone.now() + timedelta(days=60)
+    monitor = Monitor.objects.create(
+        owner=user, name="TLS", type="ssl", host="a.example", port=443, cert_expires_at=expires_at
+    )
+    url = reverse("monitors:edit", args=[monitor.pk])
+    data = form_data(type="ssl", url="", host="a.example", port="443", cert_expiry_days="30")
+
+    logged_in.post(url, data)
+    monitor.refresh_from_db()
+    assert monitor.cert_expires_at == expires_at
+
+    logged_in.post(url, {**data, "host": "b.example"})
+    monitor.refresh_from_db()
+    assert monitor.cert_expires_at is None
 
 
 def test_edit_keeps_headers_when_left_empty(logged_in, monitor):
@@ -311,6 +388,62 @@ def test_history_is_paginated_and_htmx_gets_a_fragment(logged_in, monitor):
     assert 'id="results-section"' in fragment.content.decode()
 
 
+@pytest.mark.parametrize(
+    ("language", "expected", "expired"),
+    [
+        ("en", ["45 days", "expires in 45 days", "Warn before expiry"], "Expired"),
+        ("tr", ["45 gün", "45 gün içinde doluyor", "Süre dolmadan önce uyar"], "Süresi doldu"),
+    ],
+)
+def test_ssl_monitor_shows_the_expiry_date(logged_in, user, language, expected, expired):
+    user.language = language
+    user.save()
+    monitor = Monitor.objects.create(
+        owner=user,
+        name="TLS",
+        type="ssl",
+        host="example.com",
+        port=443,
+        cert_expires_at=timezone.now() + timedelta(days=45, hours=1),
+    )
+    detail_url = reverse("monitors:detail", args=[monitor.pk])
+
+    pages = logged_in.get("/").content.decode() + logged_in.get(detail_url).content.decode()
+
+    assert "· example.com:443 ·" in pages  # in the list
+    assert ">example.com:443</p>" in pages  # on its own page
+    for text in expected:
+        assert text in pages
+
+    Monitor.objects.update(cert_expires_at=timezone.now() - timedelta(days=3))
+    assert expired in logged_in.get(detail_url).content.decode()
+
+    Monitor.objects.update(cert_expires_at=None)
+    assert expired not in logged_in.get(detail_url).content.decode()
+
+
+def test_http_details_are_only_shown_for_http_monitors(logged_in, user, monitor):
+    tcp = Monitor.objects.create(owner=user, name="DB", type="tcp", host="example.com", port=5432)
+    for m in (monitor, tcp):
+        CheckResult.objects.create(monitor=m, ok=True, response_ms=12)
+
+    http_page = logged_in.get(reverse("monitors:detail", args=[monitor.pk])).content.decode()
+    tcp_page = logged_in.get(reverse("monitors:detail", args=[tcp.pk])).content.decode()
+
+    assert "GET https://example.com/" in http_page
+    assert ">example.com:5432</p>" in tcp_page
+    for text in ("Expected status", "Custom headers", "Status code"):
+        assert text in http_page
+        assert text not in tcp_page
+
+
+@pytest.mark.parametrize("path", ["home", "detail"])
+def test_browsers_keep_pages_and_fragments_apart(logged_in, monitor, path):
+    url = reverse("monitors:detail", args=[monitor.pk]) if path == "detail" else reverse("home")
+
+    assert "HX-Request" in logged_in.get(url).headers["Vary"]
+
+
 # --- Check now -------------------------------------------------------------------------
 
 
@@ -359,15 +492,6 @@ def test_check_now_redirects_only_to_local_urls(logged_in, monitor, fake_check):
 
     assert local.url == "/"
     assert evil.url == reverse("monitors:detail", args=[monitor.pk])
-
-
-def test_check_now_on_unsupported_type(logged_in, user):
-    tcp = Monitor.objects.create(owner=user, name="TCP", type="tcp", host="example.com", port=22)
-
-    response = logged_in.post(reverse("monitors:check", args=[tcp.pk]), follow=True)
-
-    assert "cannot be checked yet" in response.content.decode()
-    assert not CheckResult.objects.exists()
 
 
 # --- Pause / delete --------------------------------------------------------------------

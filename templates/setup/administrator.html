@@ -1,0 +1,17 @@
+{% extends "setup/base.html" %}
+{% load i18n %}
+
+{% block step %}
+<h1 class="mt-1 text-2xl font-bold">{% translate "Welcome to PulseWatch" %}</h1>
+<p class="mt-2 text-sm text-slate-500">{% translate "Create the administrator account. You log in with it from now on." %}</p>
+<form method="post" class="mt-6 space-y-4" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}
+    <div class="alert alert-error" role="alert">{{ form.non_field_errors|join:" " }}</div>
+  {% endif %}
+  {% include "partials/field.html" with field=form.username %}
+  {% include "partials/field.html" with field=form.password1 %}
+  {% include "partials/field.html" with field=form.password2 %}
+  <button type="submit" class="btn btn-primary w-full">{% translate "Create account" %}</button>
+</form>
+{% endblock %}

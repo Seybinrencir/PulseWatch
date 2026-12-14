@@ -4,7 +4,7 @@ import httpx
 
 from pulsewatch.engine.http import run_http_check
 from pulsewatch.engine.netguard import NetPolicy
-from pulsewatch.engine.types import CheckSpec, ErrorType
+from pulsewatch.engine.types import ErrorType, HttpCheckSpec
 
 from .conftest import PUBLIC_IP, respond
 
@@ -14,7 +14,9 @@ UA = "PulseWatch/0.0.1 (+https://github.com/Seybinrencir/pulsewatch)"
 def check(dns, transport, **spec_fields):
     spec_fields.setdefault("url", "https://example.com/")
     spec_fields.setdefault("user_agent", UA)
-    return run_http_check(CheckSpec(**spec_fields), NetPolicy(), resolver=dns, transport=transport)
+    return run_http_check(
+        HttpCheckSpec(**spec_fields), NetPolicy(), resolver=dns, transport=transport
+    )
 
 
 def test_up_when_status_matches(dns, router, transport):

@@ -5,13 +5,16 @@
 
 **Self-hosted uptime monitoring.** PulseWatch checks your websites and APIs at regular intervals and notifies you by email, webhook or Telegram when something goes down. It runs on your own server with a single `docker compose up -d`, and your data never leaves it.
 
-> **Status:** v0.1, the first release. Monitoring and notifications work; expect changes before v1.0. See the [roadmap](#roadmap).
+> **Status:** v0.1, the first release. Monitoring and notifications work; expect changes before v1.0. Features marked *v0.2* are not released yet. See the [roadmap](#roadmap).
 
 ## Features
 
 - HTTP(S) checks with status code and keyword matching
+- TCP port checks and SSL certificate expiry warnings *(v0.2)*
 - Automatic checks every 30 seconds or more, with incident tracking
-- Notifications by email, signed webhook and **Telegram**
+- Charts of the uptime and response time of the last 90 days *(v0.2)*
+- Status pages for your users, public or behind a private link *(v0.2)*
+- Notifications by email, signed webhook and **Telegram**, and to Discord and Slack *(v0.2)*
 - SSRF-hardened check engine: no accidental requests to cloud metadata or your internal network
 - Encrypted secrets at rest
 - English interface, with Turkish available at the click of a button
@@ -32,6 +35,8 @@ docker compose exec web python manage.py createsuperuser
 ```
 
 Open <http://localhost:8000>, log in and add your first monitor. On a server, put its name or address into `ALLOWED_HOSTS` in `.env` and run `docker compose up -d` again.
+
+From v0.2 on you can leave out the last command: your first visit asks for the administrator account, then helps you to add a monitor and a notification channel. Do this right after the start, because whoever opens PulseWatch first gets the account.
 
 **Update:** `docker compose pull && docker compose up -d`. Database changes are applied on start.
 
@@ -72,6 +77,21 @@ All settings live in `.env`. See [`.env.example`](.env.example) for the full lis
 | `PULSEWATCH_RETENTION_DAYS` | Days to keep every single check result (default `30`); daily statistics are kept after that |
 | `EMAIL_HOST`, `EMAIL_PORT`, ... | Mail server for email notifications, see [below](#email) |
 
+## Monitors
+
+| Type | A check fails when |
+| --- | --- |
+| HTTP(S) | there is no answer within the timeout, or its status code is not the expected one |
+| HTTP(S) with keyword | the same, or the answer does not contain the text |
+| TCP port *(v0.2)* | no connection to the host and port can be opened |
+| SSL certificate *(v0.2)* | the certificate expires in fewer days than set (14 by default), has expired, is not trusted or belongs to another host |
+
+A monitor goes down after 3 failed checks in a row, unless you set another number, and up again with the next successful one.
+
+The page of a monitor shows its uptime on each of the last 90 days and its response time over 24 hours, 7 days or 90 days *(v0.2)*.
+
+Targets on a private network are blocked by default. To check services in your own network, set `PULSEWATCH_TARGET_ALLOWLIST` or `PULSEWATCH_ALLOW_PRIVATE_TARGETS` (see [`.env.example`](.env.example)).
+
 ## Notifications
 
 Add channels under **Notifications** in the top bar and choose which monitors use them. A channel gets one message when a monitor goes down and one when it recovers, in the language set on the channel. Press **Send test notification** to check that a channel works.
@@ -84,6 +104,21 @@ If a message cannot be sent, PulseWatch tries again after 1, 5, 15 and 30 minute
 2. Send any message to your new bot, or add the bot to your group. A bot cannot write to you first.
 3. Open `https://api.telegram.org/bot<TOKEN>/getUpdates` in your browser, with your token in place of `<TOKEN>`. Your chat ID is the `id` number inside `"chat"`; group IDs are negative. If the result is empty, send another message and reload.
 4. In PulseWatch, add a **Telegram** channel with the token and the chat ID, save it and press **Send test notification**.
+
+### Discord *(v0.2)*
+
+1. In Discord, open the settings of the channel that should get the messages and choose **Integrations**.
+2. Create a webhook and copy its URL.
+3. In PulseWatch, add a **Discord** channel with that URL, save it and press **Send test notification**.
+
+### Slack *(v0.2)*
+
+1. Create an app for your workspace at <https://api.slack.com/apps>.
+2. Open **Incoming Webhooks** in the settings of the app and turn it on.
+3. Press **Add New Webhook to Workspace**, choose a channel and copy the new webhook URL.
+4. In PulseWatch, add a **Slack** channel with that URL, save it and press **Send test notification**.
+
+Anyone who knows a Discord or Slack webhook URL can post with it. PulseWatch stores it encrypted and does not show it again.
 
 ### Email
 
@@ -110,7 +145,14 @@ PulseWatch sends a `POST` request with a JSON body and expects a 2xx answer. Red
   "title": "UP: My API",
   "message": "UP: My API\nhttps://api.example.com/health\nDowntime: 12 minutes\n...",
   "delivery_id": 42,
-  "monitor": {"id": 7, "name": "My API", "type": "http", "url": "https://api.example.com/health"},
+  "monitor": {
+    "id": 7,
+    "name": "My API",
+    "type": "http",
+    "url": "https://api.example.com/health",
+    "host": null,
+    "port": null
+  },
   "incident": {
     "id": 15,
     "started_at": "2026-12-12T10:00:00+00:00",
@@ -123,9 +165,21 @@ PulseWatch sends a `POST` request with a JSON body and expects a 2xx answer. Red
 ```
 
 - `event` is `down`, `up` or `test`. For `test`, `delivery_id`, `monitor` and `incident` are `null`.
+- TCP and SSL monitors have a `host` and a `port`, and their `url` is `null` *(v0.2)*.
 - A message can arrive twice in rare cases; `delivery_id` stays the same, so use it to drop duplicates.
 - With a secret set, `X-PulseWatch-Signature` holds `sha256=` followed by the hex HMAC-SHA256 of the raw request body. Compute the same value and compare it before trusting a request.
 - Webhooks on a private network are blocked by default. Allow them with `PULSEWATCH_TARGET_ALLOWLIST` (see `.env.example`).
+
+## Status pages *(v0.2)*
+
+A status page shows people without an account which of your services are up, with the uptime of the last 90 days and recent incidents. Visitors see the names of your monitors, but never their addresses or the cause of an outage.
+
+Add one under **Status pages** in the top bar and choose its monitors. Its address is `/status/` followed by the name you give it. There are two kinds:
+
+- **Public:** everyone who knows the address can see it.
+- **Private:** visitors need the private link. PulseWatch shows it once, when it is created, and stores only a hash of it. **Create a new link** locks out everyone who has the old one.
+
+SSL certificate monitors cannot be added, because they go down before the certificate expires, while the service still works.
 
 ## Language
 
@@ -176,7 +230,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Architectu
 | v0.1-alpha | HTTP check engine with SSRF protection, monitor screens, "Check now" *(done)* |
 | v0.1-beta | Background checks (Celery), incidents, dashboard *(done)* |
 | v0.1.0 | Email, webhook and Telegram notifications, data retention, published image *(done)* |
-| v0.2 | TCP and SSL expiry checks, Discord/Slack, status pages, charts |
+| v0.2 | TCP and SSL expiry checks, Discord/Slack, charts, status pages, first-run wizard |
 | v0.3 | Multiple users and roles, REST API, monitors as YAML, Prometheus `/metrics` |
 
 ## License

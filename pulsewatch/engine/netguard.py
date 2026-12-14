@@ -1,7 +1,8 @@
 """Outbound request guard (SSRF protection), see AGENTS.md 5.3.
 
-Every HTTP check and every outbound notification request goes through `guarded_request`.
-Never call httpx directly for user-supplied URLs.
+Every HTTP check and every outbound notification request goes through `guarded_request`,
+every TCP and SSL check through `guarded_connect`. Never call httpx or open a socket
+directly for a user-supplied target.
 
 How a request is guarded:
 
@@ -15,6 +16,9 @@ How a request is guarded:
 5. At most `MAX_BODY_BYTES` of the body are read, and the whole exchange is bounded by
    the timeout.
 
+A plain connection is guarded by steps 2 and 3 alone: the caller gets a socket that is
+connected to the validated IP.
+
 Errors are raised as `FetchError` with an `ErrorType` code and a short English detail
 that never contains the URL path or query (they can hold secrets such as bot tokens).
 """
@@ -24,6 +28,7 @@ from __future__ import annotations
 import errno
 import ipaddress
 import os
+import re
 import socket
 import ssl
 import time
@@ -34,18 +39,24 @@ from dataclasses import dataclass
 
 import httpx
 
-from .types import ErrorType, truncate_detail
+from .types import CheckOutcome, ErrorType, truncate_detail
 
 IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
 IPNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
 
 #: (host, port, timeout_s) -> IP address strings. Raises `FetchError` on failure.
 Resolver = Callable[[str, int, float], Sequence[str]]
+#: (ip, port, timeout_s) -> connected TCP socket. Raises OSError on failure.
+Connector = Callable[[IPAddress, int, float], socket.socket]
 
 ALLOWED_SCHEMES = frozenset({"http", "https"})
 MAX_REDIRECTS = 5
 MAX_BODY_BYTES = 1024 * 1024
 REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
+
+MAX_HOST_LENGTH = 253
+# Underscores are not valid in host names, but internal names (Docker services) have them.
+_HOST_LABEL = re.compile(r"(?!-)[a-z0-9_-]{1,63}(?<!-)")
 
 # Cloud metadata endpoints. 169.254.169.254 is link-local anyway; the others sit inside
 # ranges that an admin might allow, so they are listed explicitly and never allowed.
@@ -78,6 +89,20 @@ class FetchError(Exception):
         self.error_type = error_type
         self.detail = truncate_detail(detail)
         super().__init__(self.detail)
+
+    def outcome(self, started: float) -> CheckOutcome:
+        """The failed check this error means; `started` is its `time.monotonic()` start."""
+        return CheckOutcome(
+            ok=False,
+            response_ms=elapsed_ms(started) if self.error_type == ErrorType.TIMEOUT else None,
+            error_type=self.error_type,
+            error_detail=self.detail,
+        )
+
+
+def elapsed_ms(started: float) -> int:
+    """Milliseconds since `started`, a `time.monotonic()` value."""
+    return round((time.monotonic() - started) * 1000)
 
 
 # --- Policy -------------------------------------------------------------------------
@@ -121,6 +146,9 @@ def _embedded_addresses(ip: IPAddress) -> list[IPAddress]:
     """
     if isinstance(ip, ipaddress.IPv4Address):
         return [ip]
+    if ip.scope_id is not None:
+        # A zone ("fd00:ec2::254%1") would make the address differ from the listed ones.
+        ip = ipaddress.IPv6Address(int(ip))
     if ip.ipv4_mapped is not None:
         return [ip.ipv4_mapped]
     # Embedded IPv4 first, so the reported reason names what the address really reaches.
@@ -196,6 +224,105 @@ def system_resolver(host: str, port: int, timeout_s: float) -> list[str]:
     return addresses
 
 
+# --- Targets ------------------------------------------------------------------------
+
+
+def normalize_host(host: str) -> str:
+    """The form DNS and TLS need: lower case, IDNA-encoded, no brackets or trailing dot.
+
+    Raises ValueError unless `host` is a plain host name or IP address: no URL, no port.
+    """
+    try:
+        name = httpx.URL(scheme="https", host=host).raw_host.decode("ascii")
+    except httpx.InvalidURL:
+        name = ""
+    if _is_ip_literal(name):
+        return name
+    name = name.removesuffix(".")
+    if len(name) > MAX_HOST_LENGTH or not all(map(_HOST_LABEL.fullmatch, name.split("."))):
+        raise ValueError("not a host name or IP address")
+    return name
+
+
+def _allowed_addresses(
+    host: str, port: int, *, policy: NetPolicy, resolver: Resolver | None, timeout_s: float
+) -> list[IPAddress]:
+    """Every address of `host`, in the resolver's order.
+
+    Raises FetchError unless the policy allows all of them: one bad address blocks the host.
+    """
+    addresses: list[IPAddress] = []
+    if _is_ip_literal(host):
+        addresses.append(ipaddress.ip_address(host))
+    else:
+        for raw in (resolver or system_resolver)(host, port, timeout_s):
+            try:
+                addresses.append(ipaddress.ip_address(raw))
+            except ValueError:
+                raise FetchError(ErrorType.DNS, f"{host} resolved to an invalid address") from None
+    if not addresses:
+        raise FetchError(ErrorType.DNS, f"{host} has no A or AAAA records")
+    for ip in addresses:
+        reason = ip_block_reason(ip, policy)
+        if reason is not None:
+            raise FetchError(
+                ErrorType.BLOCKED, f"{host} -> {ip} is not an allowed target ({reason})"
+            )
+    return addresses
+
+
+def _is_ip_literal(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return True
+
+
+# --- Plain connection ---------------------------------------------------------------
+
+
+def guarded_connect(
+    host: str,
+    port: int,
+    *,
+    policy: NetPolicy,
+    timeout_s: float,
+    resolver: Resolver | None = None,
+    connector: Connector | None = None,
+) -> socket.socket:
+    """Open a TCP connection to a validated address of `host` and return the socket.
+
+    Addresses are tried in order until one accepts; all of it is bounded by the timeout.
+    `connector` replaces the network; tests use it.
+    """
+    deadline = time.monotonic() + timeout_s
+    try:
+        host = normalize_host(host)
+    except ValueError as exc:
+        raise FetchError(ErrorType.BLOCKED, f"invalid host: {exc}") from None
+    addresses = _allowed_addresses(
+        host, port, policy=policy, resolver=resolver, timeout_s=timeout_s
+    )
+    connect = connector or _open_socket
+    failure = ""
+    for ip in addresses:
+        try:
+            return connect(ip, port, remaining_time(deadline))
+        except TimeoutError:
+            raise FetchError(
+                ErrorType.TIMEOUT, f"could not connect within {timeout_s:g}s"
+            ) from None
+        except OSError as exc:
+            failure = socket_error_reason(exc)  # try the next address
+    raise FetchError(ErrorType.REFUSED, f"connection failed: {failure}")
+
+
+def _open_socket(ip: IPAddress, port: int, timeout_s: float) -> socket.socket:
+    # An IP address, never a name: nothing is resolved a second time here.
+    return socket.create_connection((str(ip), port), timeout=timeout_s)
+
+
 # --- Transport ----------------------------------------------------------------------
 
 
@@ -210,7 +337,7 @@ class GuardedTransport(httpx.BaseTransport):
         inner: httpx.BaseTransport | None = None,
     ) -> None:
         self._policy = policy
-        self._resolver = resolver or system_resolver
+        self._resolver = resolver
         # No keep-alive: a pooled connection is keyed by IP, so reusing it for another
         # hostname on the same IP would skip that hostname's certificate check.
         self._inner = inner or httpx.HTTPTransport(
@@ -225,13 +352,14 @@ class GuardedTransport(httpx.BaseTransport):
         if not host:
             raise FetchError(ErrorType.BLOCKED, "URL has no host")
 
-        addresses = self._addresses(host, url, request)
-        for ip in addresses:
-            reason = ip_block_reason(ip, self._policy)
-            if reason is not None:
-                raise FetchError(
-                    ErrorType.BLOCKED, f"{host} -> {ip} is not an allowed target ({reason})"
-                )
+        timeouts = request.extensions.get("timeout") or {}
+        addresses = _allowed_addresses(
+            host,
+            url.port or (443 if url.scheme == "https" else 80),
+            policy=self._policy,
+            resolver=self._resolver,
+            timeout_s=timeouts.get("connect") or 10.0,
+        )
 
         extensions = dict(request.extensions)
         if url.scheme == "https" and not _is_ip_literal(host):
@@ -258,30 +386,6 @@ class GuardedTransport(httpx.BaseTransport):
 
     def close(self) -> None:
         self._inner.close()
-
-    def _addresses(self, host: str, url: httpx.URL, request: httpx.Request) -> list[IPAddress]:
-        if _is_ip_literal(host):
-            return [ipaddress.ip_address(host)]
-        port = url.port or (443 if url.scheme == "https" else 80)
-        timeouts = request.extensions.get("timeout") or {}
-        timeout_s = timeouts.get("connect") or 10.0
-        addresses: list[IPAddress] = []
-        for raw in self._resolver(host, port, timeout_s):
-            try:
-                addresses.append(ipaddress.ip_address(raw))
-            except ValueError:
-                raise FetchError(ErrorType.DNS, f"{host} resolved to an invalid address") from None
-        if not addresses:
-            raise FetchError(ErrorType.DNS, f"{host} has no A or AAAA records")
-        return addresses
-
-
-def _is_ip_literal(host: str) -> bool:
-    try:
-        ipaddress.ip_address(host)
-    except ValueError:
-        return False
-    return True
 
 
 # --- Request ------------------------------------------------------------------------
@@ -336,7 +440,7 @@ def guarded_request(
     try:
         with httpx.Client(transport=guard, follow_redirects=False, trust_env=False) as client:
             for redirects in range(max_redirects + 1):
-                remaining = _remaining(deadline)
+                remaining = remaining_time(deadline)
                 with client.stream(
                     current_method,
                     current_url,
@@ -366,7 +470,7 @@ def guarded_request(
                         truncated=truncated,
                         charset=response.charset_encoding,
                         redirects=redirects,
-                        elapsed_ms=round((time.monotonic() - started) * 1000),
+                        elapsed_ms=elapsed_ms(started),
                     )
             raise FetchError(ErrorType.STATUS, f"too many redirects (more than {max_redirects})")
     except FetchError:
@@ -376,16 +480,21 @@ def guarded_request(
     except httpx.ConnectError as exc:
         ssl_error = _find_ssl_error(exc)
         if ssl_error is not None:
-            raise FetchError(ErrorType.TLS, _tls_detail(ssl_error)) from None
-        raise FetchError(ErrorType.REFUSED, f"connection failed: {_socket_reason(exc)}") from None
+            raise FetchError(ErrorType.TLS, tls_error_detail(ssl_error)) from None
+        raise FetchError(
+            ErrorType.REFUSED, f"connection failed: {socket_error_reason(exc)}"
+        ) from None
     except (httpx.UnsupportedProtocol, httpx.InvalidURL) as exc:
         raise FetchError(ErrorType.BLOCKED, f"invalid URL: {_short(exc)}") from None
     except httpx.HTTPError as exc:
         # Connection reset, broken protocol, ... after the connection was made.
-        raise FetchError(ErrorType.REFUSED, f"connection error: {_socket_reason(exc)}") from None
+        raise FetchError(
+            ErrorType.REFUSED, f"connection error: {socket_error_reason(exc)}"
+        ) from None
 
 
-def _remaining(deadline: float) -> float:
+def remaining_time(deadline: float) -> float:
+    """Seconds until `deadline` (a `time.monotonic()` value); FetchError once it has passed."""
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         raise FetchError(ErrorType.TIMEOUT, "timed out")
@@ -444,7 +553,7 @@ def _find_ssl_error(exc: BaseException) -> ssl.SSLError | ssl.CertificateError |
     return None
 
 
-def _tls_detail(error: ssl.SSLError | ssl.CertificateError) -> str:
+def tls_error_detail(error: ssl.SSLError | ssl.CertificateError) -> str:
     if isinstance(error, ssl.SSLCertVerificationError):
         return f"certificate verification failed: {error.verify_message or _short(error)}"
     reason = getattr(error, "reason", None)
@@ -476,7 +585,7 @@ _SOCKET_ERRORS: dict[int, str] = {
 }
 
 
-def _socket_reason(exc: BaseException) -> str:
+def socket_error_reason(exc: BaseException) -> str:
     """English reason for a connection-level failure."""
     seen: set[int] = set()
     current: BaseException | None = exc
