@@ -1,0 +1,26 @@
+{% extends "statuspages/public_base.html" %}
+{% load i18n static %}
+
+{% block title %}{% translate "Private status page" %}{% endblock %}
+{% block heading %}{% translate "Private status page" %}{% endblock %}
+
+{% block content %}
+<section class="card mx-auto mt-8 max-w-md">
+  <p>{% translate "To see this page, open the private link that its owner gave you." %}</p>
+  <form method="post" class="mt-6 space-y-4" data-access-form>
+    {% csrf_token %}
+    {% if wrong_token %}
+      <div class="alert alert-error" role="alert">{% translate "This link does not work. Maybe a new one has replaced it: ask the owner of the page." %}</div>
+    {% endif %}
+    <div>
+      <label class="field-label" for="id_token">{% translate "Private link" %}</label>
+      <input type="text" name="token" id="id_token" required autocomplete="off" spellcheck="false">
+    </div>
+    <button type="submit" class="btn btn-primary">{% translate "Open" %}</button>
+  </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/status-access.js' %}" defer></script>
+{% endblock %}

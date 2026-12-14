@@ -18,6 +18,7 @@ Only the latest release gets security fixes.
 - **Leaked database.** Custom monitor headers and channel settings (bot tokens, webhook URLs and secrets) are encrypted with `FERNET_KEY`. Passwords are stored as hashes.
 - **Password guessing.** After 5 failed logins for a username from one address, further attempts are refused for 5 minutes.
 - **Script injection.** A strict Content-Security-Policy allows no inline scripts and no other hosts.
+- **Talkative status pages** *(v0.2)*. Visitors see the names, states and times of the monitors you choose, never URLs, hosts or error details. A private page opens only with its link. The link's token is stored as a hash, and it is sent so that it does not appear in access logs.
 
 ## What you need to take care of
 

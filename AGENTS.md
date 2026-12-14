@@ -157,6 +157,12 @@ Discord and Slack rules:
 - A new feature is not done until its strings have Turkish translations. CI fails on missing or fuzzy entries in `tr`.
 - Logs, exceptions, admin-only debug output and code comments stay English only.
 
+### 5.9 Status pages (v0.2)
+- Visitors see names, states, uptime and incident times of the chosen monitors. Never a URL, host, `error_type`, `error_detail` or the owner.
+- A private page is open to its owner and to sessions that hold the current token hash. Everyone else gets a 403 that does not even contain the title.
+- The private link is `/status/<slug>/#<token>`. Browsers do not send the part after `#`, so the token stays out of access logs; `static/js/status-access.js` posts it. The link is shown once; a new one ends the old one and its sessions.
+- SSL monitors are not shown: they go down before the certificate expires, while the service still works.
+
 ### 5.10 Charts (v0.2)
 - Inline SVG from the server (`checks/charts.py` and the templates): no chart library, and no inline styles because of the CSP.
 - Positions reach the templates as strings with a decimal point. A template would localize a number ("12,5"), which SVG does not understand.

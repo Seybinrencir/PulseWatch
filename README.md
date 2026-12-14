@@ -13,6 +13,7 @@
 - TCP port checks and SSL certificate expiry warnings *(v0.2)*
 - Automatic checks every 30 seconds or more, with incident tracking
 - Charts of the uptime and response time of the last 90 days *(v0.2)*
+- Status pages for your users, public or behind a private link *(v0.2)*
 - Notifications by email, signed webhook and **Telegram**, and to Discord and Slack *(v0.2)*
 - SSRF-hardened check engine: no accidental requests to cloud metadata or your internal network
 - Encrypted secrets at rest
@@ -166,6 +167,17 @@ PulseWatch sends a `POST` request with a JSON body and expects a 2xx answer. Red
 - A message can arrive twice in rare cases; `delivery_id` stays the same, so use it to drop duplicates.
 - With a secret set, `X-PulseWatch-Signature` holds `sha256=` followed by the hex HMAC-SHA256 of the raw request body. Compute the same value and compare it before trusting a request.
 - Webhooks on a private network are blocked by default. Allow them with `PULSEWATCH_TARGET_ALLOWLIST` (see `.env.example`).
+
+## Status pages *(v0.2)*
+
+A status page shows people without an account which of your services are up, with the uptime of the last 90 days and recent incidents. Visitors see the names of your monitors, but never their addresses or the cause of an outage.
+
+Add one under **Status pages** in the top bar and choose its monitors. Its address is `/status/` followed by the name you give it. There are two kinds:
+
+- **Public:** everyone who knows the address can see it.
+- **Private:** visitors need the private link. PulseWatch shows it once, when it is created, and stores only a hash of it. **Create a new link** locks out everyone who has the old one.
+
+SSL certificate monitors cannot be added, because they go down before the certificate expires, while the service still works.
 
 ## Language
 

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% if status_page %}{% translate "Edit status page" %}{% else %}{% translate "Add status page" %}{% endif %} · PulseWatch{% endblock %}
+
+{% block content %}
+<p class="mb-3 text-sm"><a class="text-blue-600 hover:underline" href="{% url 'statuspages:list' %}">← {% translate "Status pages" %}</a></p>
+<h1 class="mb-6 text-2xl font-bold">{% if status_page %}{% translate "Edit status page" %}{% else %}{% translate "Add status page" %}{% endif %}</h1>
+
+<form method="post" class="card max-w-2xl space-y-8" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}
+    <div class="alert alert-error" role="alert">{{ form.non_field_errors|join:" " }}</div>
+  {% endif %}
+
+  <div class="space-y-4">
+    {% include "partials/field.html" with field=form.title %}
+    {% include "partials/field.html" with field=form.slug prefix=link_prefix %}
+    {% include "partials/field.html" with field=form.is_public %}
+  </div>
+
+  {% translate "No monitors yet." as no_monitors %}
+  {% include "partials/checkbox_list.html" with field=form.monitors empty=no_monitors %}
+
+  <div class="flex flex-wrap gap-2">
+    <button type="submit" class="btn btn-primary">{% if status_page %}{% translate "Save" %}{% else %}{% translate "Add status page" %}{% endif %}</button>
+    <a class="btn" href="{% url 'statuspages:list' %}">{% translate "Cancel" %}</a>
+  </div>
+</form>
+
+{# The saved state: the form may have been sent back with an error. #}
+{% if status_page and not form.initial.is_public %}
+  <section class="card mt-6 max-w-2xl">
+    <h2 class="text-base font-semibold">{% translate "Private link" %}</h2>
+    <p class="mt-1 text-sm text-slate-500">{% translate "The link is shown only once, when it is created. A new link replaces the old one: whoever uses the old one can no longer see the page." %}</p>
+    <form method="post" action="{% url 'statuspages:new_link' status_page.pk %}" class="mt-4">
+      {% csrf_token %}
+      <button type="submit" class="btn">{% translate "Create a new link" %}</button>
+    </form>
+  </section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "statuspages/public_base.html" %}
+{% load static %}
+
+{% block title %}{{ status_page.title }}{% endblock %}
+{% block heading %}{{ status_page.title }}{% endblock %}
+
+{% block content %}{% include "statuspages/partials/status.html" %}{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/charts.js' %}" defer></script>
+{% endblock %}

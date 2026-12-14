@@ -103,6 +103,23 @@
     @apply divide-y divide-slate-100;
   }
 
+  /* The headline of a status page: overall-{{ overall }}. */
+  .overall {
+    @apply rounded-lg border px-6 py-4 text-lg font-semibold;
+  }
+  .overall-up {
+    @apply border-green-200 bg-green-50 text-green-900;
+  }
+  .overall-partial {
+    @apply border-amber-200 bg-amber-50 text-amber-900;
+  }
+  .overall-down {
+    @apply border-red-200 bg-red-50 text-red-900;
+  }
+  .overall-unknown {
+    @apply border-slate-200 bg-white text-slate-700;
+  }
+
   /* Charts are inline SVG without a viewBox: positions are in percent, text keeps its size. */
   .chart {
     @apply block w-full touch-pan-y touch-pinch-zoom overflow-visible rounded-xs outline-offset-4 focus-visible:outline-2 focus-visible:outline-blue-600;

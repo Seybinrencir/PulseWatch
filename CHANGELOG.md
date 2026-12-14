@@ -17,6 +17,9 @@ All notable changes to this project are documented here. The format follows
   for TCP and SSL monitors `url` is `null` instead.
 - Charts on the page of a monitor: the uptime on each of the last 90 days, and the response
   time over 24 hours, 7 days or 90 days with the outages marked.
+- Status pages: people without an account see the state, the uptime and the recent incidents
+  of the monitors you choose, but never their addresses or the cause of an outage. A page is
+  public or needs a private link, which you can replace.
 
 ### Changed
 

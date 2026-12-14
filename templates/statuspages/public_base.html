@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load i18n %}
+{# Pages for visitors: no menu, no version number. #}
+
+{% block header %}
+<header class="border-b border-slate-200 bg-white">
+  <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-3">
+    <h1 class="min-w-0 font-bold break-words">{% block heading %}{% endblock %}</h1>
+    <div class="flex items-center gap-4 text-sm">
+      {% if can_edit %}<a class="text-blue-600 hover:underline" href="{% url 'statuspages:edit' status_page.pk %}">{% translate "Edit" %}</a>{% endif %}
+      {% include "partials/language_switcher.html" %}
+    </div>
+  </div>
+</header>
+{% endblock %}
+
+{% block footer %}PulseWatch{% endblock %}

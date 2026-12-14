@@ -11,14 +11,16 @@
   <script src="{% static 'vendor/htmx-2.0.11.min.js' %}" defer></script>
 </head>
 <body class="flex min-h-full flex-col bg-slate-50 font-sans text-slate-900 antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  {% block header %}
   <header class="border-b border-slate-200 bg-white">
     <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-3">
-      <div class="flex items-center gap-6">
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-1">
         <a class="font-bold text-slate-900" href="{% url 'home' %}">PulseWatch</a>
         {% if user.is_authenticated %}
-          <nav class="flex gap-4" aria-label="{% translate 'Main' %}">
+          <nav class="flex gap-4 whitespace-nowrap" aria-label="{% translate 'Main' %}">
             <a class="text-sm font-medium text-slate-600 hover:text-slate-900" href="{% url 'home' %}">{% translate "Dashboard" %}</a>
             <a class="text-sm font-medium text-slate-600 hover:text-slate-900" href="{% url 'notifications:list' %}">{% translate "Notifications" %}</a>
+            <a class="text-sm font-medium text-slate-600 hover:text-slate-900" href="{% url 'statuspages:list' %}">{% translate "Status pages" %}</a>
           </nav>
         {% endif %}
       </div>
@@ -34,6 +36,7 @@
       </div>
     </div>
   </header>
+  {% endblock %}
 
   <main class="mx-auto w-full max-w-5xl flex-1 px-6 py-8">
     {% if messages %}
@@ -46,7 +49,7 @@
     {% block content %}{% endblock %}
   </main>
 
-  <footer class="py-8 text-center text-xs text-slate-500">PulseWatch {{ PULSEWATCH_VERSION }}</footer>
+  <footer class="py-8 text-center text-xs text-slate-500">{% block footer %}PulseWatch {{ PULSEWATCH_VERSION }}{% endblock %}</footer>
   {% block scripts %}{% endblock %}
 </body>
 </html>

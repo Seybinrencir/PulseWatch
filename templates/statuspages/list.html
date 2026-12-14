@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Status pages" %} · PulseWatch{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+  <h1 class="text-2xl font-bold">{% translate "Status pages" %}</h1>
+  <a class="btn btn-primary" href="{% url 'statuspages:create' %}">{% translate "Add status page" %}</a>
+</div>
+
+{% if pages %}
+  <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-xs">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{% translate "Title" %}</th>
+          <th>{% translate "Visible to" %}</th>
+          <th>{% translate "Monitors" %}</th>
+          <th><span class="sr-only">{% translate "Actions" %}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for page in pages %}
+          <tr>
+            <td>
+              <a class="font-semibold text-slate-900 hover:text-blue-600" href="{{ page.get_absolute_url }}">{{ page.title }}</a>
+              <div class="text-xs text-slate-500">{{ page.get_absolute_url }}</div>
+            </td>
+            <td>{% if page.is_public %}<span class="badge badge-up">{% translate "Everyone" %}</span>{% else %}<span class="badge">{% translate "Private link" %}</span>{% endif %}</td>
+            <td>{{ page.monitor_count }}</td>
+            <td class="whitespace-nowrap">
+              <div class="flex justify-end gap-2">
+                <a class="btn btn-sm" href="{% url 'statuspages:edit' page.pk %}">{% translate "Edit" %}</a>
+                <a class="btn btn-sm btn-danger" href="{% url 'statuspages:delete' page.pk %}">{% translate "Delete" %}</a>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="card text-center">
+    <p class="font-medium">{% translate "No status pages yet." %}</p>
+    <p class="mt-1 text-sm text-slate-500">{% translate "A status page shows others which of your services are up. They need no account." %}</p>
+  </div>
+{% endif %}
+{% endblock %}
