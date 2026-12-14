@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- On phones, wide tables no longer stretch the whole page.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added
