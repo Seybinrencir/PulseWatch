@@ -26,8 +26,15 @@ RESERVED_HEADERS = frozenset(
     {"host", "content-length", "transfer-encoding", "accept-encoding", "connection"}
 )
 
-# Monitor types that can be created in this version (TCP/SSL arrive in v0.2).
-AVAILABLE_TYPES = (Monitor.Type.HTTP, Monitor.Type.KEYWORD)
+# The form has the fields of every type. The page hides the ones the chosen type does not
+# use (data-show-when-type in the template), and whatever was sent for them is ignored.
+_HTTP_FIELDS = {"url", "method", "expected_status", "body", "headers_text", "clear_headers"}
+TYPE_FIELDS: dict[str, set[str]] = {
+    Monitor.Type.HTTP: _HTTP_FIELDS,
+    Monitor.Type.KEYWORD: _HTTP_FIELDS | {"keyword"},
+    Monitor.Type.TCP: {"host", "port"},
+    Monitor.Type.SSL: {"host", "port", "cert_expiry_days"},
+}
 
 
 def parse_headers(text: str) -> dict[str, str]:
@@ -102,6 +109,9 @@ class MonitorForm(forms.ModelForm):  # type: ignore[type-arg]
             "expected_status",
             "keyword",
             "body",
+            "host",
+            "port",
+            "cert_expiry_days",
             "interval_s",
             "timeout_s",
             "fail_threshold",
@@ -110,10 +120,18 @@ class MonitorForm(forms.ModelForm):  # type: ignore[type-arg]
         widgets = {
             "url": forms.URLInput(attrs={"placeholder": "https://example.com/health"}),
             "body": forms.Textarea(attrs={"rows": 3, "spellcheck": "false"}),
+            "host": forms.TextInput(
+                attrs={"placeholder": "example.com", "spellcheck": "false", "autocomplete": "off"}
+            ),
         }
         help_texts = {
             "keyword": _("The check fails when this text is missing (case-sensitive)."),
             "body": _("Sent only with POST requests."),
+            "host": _("A host name or an IP address."),
+            "port": _("For SSL certificates, empty means 443."),
+            "cert_expiry_days": _(
+                "The check fails when the certificate expires in fewer days than this."
+            ),
             "interval_s": _("At least 30 seconds."),
         }
 
@@ -127,11 +145,6 @@ class MonitorForm(forms.ModelForm):  # type: ignore[type-arg]
             self.initial["channels"] = channels.filter(is_active=True)
         else:
             self.initial["channels"] = self.instance.channels.defer("config")
-        type_field = self.fields["type"]
-        type_field.choices = [  # type: ignore[attr-defined]
-            (value, label) for value, label in Monitor.Type.choices if value in AVAILABLE_TYPES
-        ]
-        self.fields["url"].required = True
         self.fields["name"].widget.attrs["autofocus"] = True
         current = self.instance.headers if self.instance.pk else None
         if current:
@@ -145,7 +158,7 @@ class MonitorForm(forms.ModelForm):  # type: ignore[type-arg]
 
     def clean_url(self) -> str:
         url: str = self.cleaned_data["url"]
-        if urlsplit(url).scheme.lower() not in ("http", "https"):
+        if url and urlsplit(url).scheme.lower() not in ("http", "https"):
             raise forms.ValidationError(_("Only http:// and https:// URLs can be monitored."))
         return url
 
@@ -157,6 +170,7 @@ class MonitorForm(forms.ModelForm):  # type: ignore[type-arg]
 
     def clean(self) -> dict[str, Any]:
         cleaned: dict[str, Any] = super().clean() or {}
+        self._ignore_fields_of_other_types(cleaned)
         interval, timeout = cleaned.get("interval_s"), cleaned.get("timeout_s")
         if interval is not None and timeout is not None and timeout >= interval:
             self.add_error("timeout_s", _("The timeout must be shorter than the interval."))
@@ -165,6 +179,18 @@ class MonitorForm(forms.ModelForm):  # type: ignore[type-arg]
                 "headers_text", _("Either remove the headers or enter new ones, not both.")
             )
         return cleaned
+
+    def _ignore_fields_of_other_types(self, cleaned: dict[str, Any]) -> None:
+        """Drop their input and their errors, which would point at a hidden field.
+
+        A saved monitor keeps the values it has, so switching the type back loses nothing.
+        """
+        used = TYPE_FIELDS.get(cleaned.get("type", ""))
+        if used is None:
+            return  # no valid type: that error is shown instead
+        for name in set().union(*TYPE_FIELDS.values()) - used:
+            cleaned.pop(name, None)
+            self.errors.pop(name, None)
 
     def save(self, commit: bool = True) -> Monitor:
         monitor: Monitor = super().save(commit=False)
@@ -177,14 +203,16 @@ class MonitorForm(forms.ModelForm):  # type: ignore[type-arg]
             # A shorter interval should not wait out the old, longer one.
             soonest = timezone.now() + timedelta(seconds=monitor.interval_s)
             monitor.next_check_at = min(monitor.next_check_at, soonest)
+        saved_fields = [*self.Meta.fields, "headers", "next_check_at", "updated_at"]
+        if not {"type", "host", "port"}.isdisjoint(self.changed_data):
+            monitor.cert_expires_at = None  # that was the old server's certificate
+            saved_fields.append("cert_expires_at")
         if commit:
             if monitor.pk is None:
                 monitor.save()
             else:
                 # Only the edited fields: state, counters and last_checked_at belong to
                 # the check loop, which may have changed them while the form was open.
-                monitor.save(
-                    update_fields=[*self.Meta.fields, "headers", "next_check_at", "updated_at"]
-                )
+                monitor.save(update_fields=saved_fields)
             monitor.channels.set(self.cleaned_data["channels"])  # type: ignore[attr-defined]
         return monitor

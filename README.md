@@ -5,11 +5,12 @@
 
 **Self-hosted uptime monitoring.** PulseWatch checks your websites and APIs at regular intervals and notifies you by email, webhook or Telegram when something goes down. It runs on your own server with a single `docker compose up -d`, and your data never leaves it.
 
-> **Status:** v0.1, the first release. Monitoring and notifications work; expect changes before v1.0. See the [roadmap](#roadmap).
+> **Status:** v0.1, the first release. Monitoring and notifications work; expect changes before v1.0. Features marked *v0.2* are not released yet. See the [roadmap](#roadmap).
 
 ## Features
 
 - HTTP(S) checks with status code and keyword matching
+- TCP port checks and SSL certificate expiry warnings *(v0.2)*
 - Automatic checks every 30 seconds or more, with incident tracking
 - Notifications by email, signed webhook and **Telegram**
 - SSRF-hardened check engine: no accidental requests to cloud metadata or your internal network
@@ -72,6 +73,19 @@ All settings live in `.env`. See [`.env.example`](.env.example) for the full lis
 | `PULSEWATCH_RETENTION_DAYS` | Days to keep every single check result (default `30`); daily statistics are kept after that |
 | `EMAIL_HOST`, `EMAIL_PORT`, ... | Mail server for email notifications, see [below](#email) |
 
+## Monitors
+
+| Type | A check fails when |
+| --- | --- |
+| HTTP(S) | there is no answer within the timeout, or its status code is not the expected one |
+| HTTP(S) with keyword | the same, or the answer does not contain the text |
+| TCP port *(v0.2)* | no connection to the host and port can be opened |
+| SSL certificate *(v0.2)* | the certificate expires in fewer days than set (14 by default), has expired, is not trusted or belongs to another host |
+
+A monitor goes down after 3 failed checks in a row, unless you set another number, and up again with the next successful one.
+
+Targets on a private network are blocked by default. To check services in your own network, set `PULSEWATCH_TARGET_ALLOWLIST` or `PULSEWATCH_ALLOW_PRIVATE_TARGETS` (see [`.env.example`](.env.example)).
+
 ## Notifications
 
 Add channels under **Notifications** in the top bar and choose which monitors use them. A channel gets one message when a monitor goes down and one when it recovers, in the language set on the channel. Press **Send test notification** to check that a channel works.
@@ -110,7 +124,14 @@ PulseWatch sends a `POST` request with a JSON body and expects a 2xx answer. Red
   "title": "UP: My API",
   "message": "UP: My API\nhttps://api.example.com/health\nDowntime: 12 minutes\n...",
   "delivery_id": 42,
-  "monitor": {"id": 7, "name": "My API", "type": "http", "url": "https://api.example.com/health"},
+  "monitor": {
+    "id": 7,
+    "name": "My API",
+    "type": "http",
+    "url": "https://api.example.com/health",
+    "host": null,
+    "port": null
+  },
   "incident": {
     "id": 15,
     "started_at": "2026-12-12T10:00:00+00:00",
@@ -123,6 +144,7 @@ PulseWatch sends a `POST` request with a JSON body and expects a 2xx answer. Red
 ```
 
 - `event` is `down`, `up` or `test`. For `test`, `delivery_id`, `monitor` and `incident` are `null`.
+- TCP and SSL monitors have a `host` and a `port`, and their `url` is `null` *(v0.2)*.
 - A message can arrive twice in rare cases; `delivery_id` stays the same, so use it to drop duplicates.
 - With a secret set, `X-PulseWatch-Signature` holds `sha256=` followed by the hex HMAC-SHA256 of the raw request body. Compute the same value and compare it before trusting a request.
 - Webhooks on a private network are blocked by default. Allow them with `PULSEWATCH_TARGET_ALLOWLIST` (see `.env.example`).

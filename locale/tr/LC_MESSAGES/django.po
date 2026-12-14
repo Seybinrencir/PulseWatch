@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PulseWatch\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-12 15:56+0000\n"
+"POT-Creation-Date: 2026-12-14 16:00+0000\n"
 "Language: tr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -62,6 +62,9 @@ msgstr "Anahtar kelime bulunamadı"
 
 msgid "Blocked target"
 msgstr "Engellenen hedef"
+
+msgid "Certificate expires soon"
+msgstr "Sertifikanın süresi dolmak üzere"
 
 msgid "monitor"
 msgstr "monitör"
@@ -184,6 +187,17 @@ msgstr "Bu metin yoksa kontrol başarısız olur (büyük/küçük harf duyarlı
 msgid "Sent only with POST requests."
 msgstr "Yalnızca POST isteklerinde gönderilir."
 
+msgid "A host name or an IP address."
+msgstr "Sunucu adı veya IP adresi."
+
+msgid "For SSL certificates, empty means 443."
+msgstr "SSL sertifikaları için boş bırakılırsa 443 kullanılır."
+
+msgid "The check fails when the certificate expires in fewer days than this."
+msgstr ""
+"Sertifikanın süresinin dolmasına bundan az gün kaldığında kontrol başarısız "
+"olur."
+
 msgid "At least 30 seconds."
 msgstr "En az 30 saniye."
 
@@ -203,6 +217,9 @@ msgstr "Zaman aşımı, kontrol aralığından kısa olmalıdır."
 
 msgid "Either remove the headers or enter new ones, not both."
 msgstr "Başlıkları ya kaldırın ya da yenilerini girin, ikisini birden değil."
+
+msgid "Enter only a host name or an IP address, e.g. example.com."
+msgstr "Yalnızca sunucu adı veya IP adresi girin, örn. example.com."
 
 msgid "HTTP(S)"
 msgstr "HTTP(S)"
@@ -261,6 +278,12 @@ msgstr "sunucu"
 msgid "port"
 msgstr "port"
 
+msgid "warn before expiry (days)"
+msgstr "süre dolmadan önce uyar (gün)"
+
+msgid "certificate expires at"
+msgstr "sertifika bitiş tarihi"
+
 msgid "check interval (seconds)"
 msgstr "kontrol aralığı (saniye)"
 
@@ -311,9 +334,6 @@ msgstr "“%(name)s” monitörü kaydedildi."
 #, python-format
 msgid "Monitor “%(name)s” deleted."
 msgstr "“%(name)s” monitörü silindi."
-
-msgid "This monitor type cannot be checked yet."
-msgstr "Bu monitör türü henüz kontrol edilemiyor."
 
 #, python-format
 msgid "Monitor “%(name)s” paused."
@@ -575,6 +595,15 @@ msgstr "Beklenen durum kodu"
 msgid "Keyword"
 msgstr "Anahtar kelime"
 
+msgid "Warn before expiry"
+msgstr "Süre dolmadan önce uyar"
+
+#, python-format
+msgid "%(counter)s day"
+msgid_plural "%(counter)s days"
+msgstr[0] "%(counter)s gün"
+msgstr[1] "%(counter)s gün"
+
 msgid "Interval"
 msgstr "Aralık"
 
@@ -665,11 +694,26 @@ msgstr "İlk monitörünüzü ekleyin"
 msgid "%(duration)s (ongoing)"
 msgstr "%(duration)s (sürüyor)"
 
+msgid "expired"
+msgstr "süresi doldu"
+
+#, python-format
+msgid "expires in %(counter)s day"
+msgid_plural "expires in %(counter)s days"
+msgstr[0] "%(counter)s gün içinde doluyor"
+msgstr[1] "%(counter)s gün içinde doluyor"
+
 msgid "Not checked yet"
 msgstr "Henüz kontrol edilmedi"
 
 msgid "Uptime (24 h)"
 msgstr "Erişilebilirlik (24 sa)"
+
+msgid "Certificate expires in"
+msgstr "Sertifikanın kalan süresi"
+
+msgid "Expired"
+msgstr "Süresi doldu"
 
 msgid "Avg. response (24 h)"
 msgstr "Ort. yanıt (24 sa)"

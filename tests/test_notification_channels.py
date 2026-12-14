@@ -36,15 +36,15 @@ def monitor(user):
 def send(monitor):
     """Render and send one event to a channel, the way the outbox does."""
 
-    def _send(channel, event="down"):
+    def _send(channel, event="down", cause="status", cause_detail="expected status 200, got 503"):
         incident = Incident.objects.create(
             monitor=monitor,
             started_at=STARTED,
             detected_at=STARTED,
             last_failure_at=STARTED,
             resolved_at=STARTED + timedelta(minutes=12) if event == "up" else None,
-            cause="status",
-            cause_detail="expected status 200, got 503",
+            cause=cause,
+            cause_detail=cause_detail,
         )
         delivery = NotificationDelivery.objects.create(
             channel=channel, incident=incident, event=event
@@ -99,6 +99,29 @@ def test_telegram_message_in_turkish(make_channel, telegram_api, send):
     assert "Neden: Beklenmeyen durum kodu" in down
     assert "DÜZELDİ: Shop" in up
     assert "Kesinti süresi: 12 dakika" in up
+
+
+@pytest.mark.parametrize(
+    ("language", "cause"),
+    [
+        ("en", "Cause: Certificate expires soon (expires in 13 days, on 2026-12-25)"),
+        ("tr", "Neden: Sertifikanın süresi dolmak üzere (expires in 13 days, on 2026-12-25)"),
+    ],
+)
+def test_message_for_an_expiring_certificate(
+    make_channel, telegram_api, send, monitor, language, cause
+):
+    Monitor.objects.filter(pk=monitor.pk).update(type="ssl", host="example.com", port=443)
+    monitor.refresh_from_db()
+
+    send(
+        make_channel(language=language),
+        cause="cert_expiring",
+        cause_detail="expires in 13 days, on 2026-12-25",
+    )
+
+    lines = telegram_payload(telegram_api)["text"].splitlines()
+    assert lines[1:3] == ["example.com:443", cause]
 
 
 def test_telegram_429_honours_retry_after(make_channel, telegram_api, send):
@@ -197,6 +220,8 @@ def test_webhook_payload(make_channel, hook, send, monitor):
             "name": "Shop <main> & API",
             "type": "http",
             "url": "https://shop.example.com/?a=1&b=2",
+            "host": None,
+            "port": None,
         },
         "incident": {
             "id": delivery.incident_id,
@@ -207,6 +232,26 @@ def test_webhook_payload(make_channel, hook, send, monitor):
             "cause_detail": "expected status 200, got 503",
         },
     }
+
+
+def test_webhook_payload_of_a_monitor_without_url(make_channel, hook, send, monitor):
+    # The URL is left over from when it was an HTTP monitor.
+    Monitor.objects.filter(pk=monitor.pk).update(type="tcp", host="db.example.com", port=5432)
+    monitor.refresh_from_db()
+
+    send(make_channel("webhook"))
+
+    payload = json.loads(hook.calls.last.request.content)
+    assert payload["monitor"] == {
+        "id": monitor.pk,
+        "name": "Shop <main> & API",
+        "type": "tcp",
+        "url": None,
+        "host": "db.example.com",
+        "port": 5432,
+    }
+    assert "\ndb.example.com:5432\n" in payload["message"]
+    assert "shop.example.com" not in hook.calls.last.request.content.decode()
 
 
 def test_webhook_is_signed_over_the_raw_body(make_channel, hook, send):

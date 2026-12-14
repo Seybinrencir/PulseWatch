@@ -11,7 +11,6 @@ from django.utils import timezone
 from config.celery import app
 from pulsewatch.checks import tasks
 from pulsewatch.checks.dispatcher import dispatch_due
-from pulsewatch.checks.models import CheckResult
 from pulsewatch.monitors.models import Monitor
 
 pytestmark = pytest.mark.django_db
@@ -176,15 +175,6 @@ def test_redelivered_task_is_a_no_op(user, fake_service):
     tasks.run_check(monitor.pk, dispatched.timestamp())
 
     assert fake_service == []
-
-
-def test_run_check_task_skips_unsupported_types(user, caplog):
-    monitor = make_monitor(user, type=Monitor.Type.TCP, url="", host="example.com", port=22)
-
-    tasks.run_check(monitor.pk, None)
-
-    assert "cannot be checked yet" in caplog.text
-    assert not CheckResult.objects.exists()
 
 
 # ---- configuration -----------------------------------------------------------------

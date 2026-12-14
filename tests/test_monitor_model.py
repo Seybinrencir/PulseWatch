@@ -61,6 +61,7 @@ def test_interval_below_30_seconds_fails_validation(user):
         ({"type": Monitor.Type.KEYWORD, "url": "https://example.com", "keyword": ""}, "keyword"),
         ({"type": Monitor.Type.TCP, "host": "", "port": 22}, "host"),
         ({"type": Monitor.Type.TCP, "host": "example.com", "port": None}, "port"),
+        ({"type": Monitor.Type.SSL, "host": ""}, "host"),
     ],
 )
 def test_type_specific_fields_are_required(user, fields, error_field):
@@ -70,3 +71,47 @@ def test_type_specific_fields_are_required(user, fields, error_field):
         monitor.full_clean()
 
     assert error_field in excinfo.value.message_dict
+
+
+@pytest.mark.parametrize("host", ["https://example.com", "example.com:22", "a b", "1.2.3.999"])
+def test_host_must_be_a_plain_name_or_address(user, host):
+    monitor = Monitor(owner=user, name="Check", type=Monitor.Type.TCP, host=host, port=22)
+
+    with pytest.raises(ValidationError) as excinfo:
+        monitor.full_clean()
+
+    assert list(excinfo.value.message_dict) == ["host"]
+
+
+def test_ssl_monitors_use_port_443_by_default(user):
+    monitor = Monitor(owner=user, name="Check", type=Monitor.Type.SSL, host="example.com")
+
+    monitor.full_clean()
+
+    assert monitor.port == 443
+
+
+@pytest.mark.parametrize(
+    ("fields", "target"),
+    [
+        ({"type": "http", "url": "https://example.com/a"}, "https://example.com/a"),
+        ({"type": "keyword", "url": "https://example.com/a"}, "https://example.com/a"),
+        ({"type": "tcp", "host": "example.com", "port": 22}, "example.com:22"),
+        ({"type": "ssl", "host": "2606:4700::1111", "port": 443}, "[2606:4700::1111]:443"),
+    ],
+)
+def test_target(fields, target):
+    assert Monitor(**fields).target == target
+
+
+@pytest.mark.parametrize(
+    ("left", "days"),
+    [
+        (timedelta(days=45, hours=1), 45),
+        (timedelta(hours=5), 0),
+        (timedelta(hours=-5), -1),
+    ],
+)
+def test_cert_days_left(left, days):
+    assert Monitor(cert_expires_at=timezone.now() + left).cert_days_left == days
+    assert Monitor().cert_days_left is None

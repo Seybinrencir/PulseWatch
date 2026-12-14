@@ -78,7 +78,7 @@ Ask the user before adding a new app or top-level folder.
 - Tasks are idempotent and use `acks_late`.
 
 ### 5.3 netguard (SSRF protection)
-Every HTTP check **and** every outbound notification request (webhook, Telegram) goes through `engine/netguard.py`. Direct calls such as `httpx.get(...)` are forbidden.
+Every check **and** every outbound notification request (webhook, Telegram) goes through `engine/netguard.py`: HTTP requests through `guarded_request`, TCP and SSL checks through `guarded_connect` (steps 2–4 below, then the bare socket). Direct calls such as `httpx.get(...)` or `socket.create_connection(...)` are forbidden.
 
 1. Only `http` and `https` schemes.
 2. Resolve the host and collect all A and AAAA records.
@@ -86,7 +86,7 @@ Every HTTP check **and** every outbound notification request (webhook, Telegram)
 4. Connect to the validated IP; send the Host header and TLS SNI with the original hostname (DNS rebinding protection, custom httpx transport).
 5. Follow redirects manually, at most 5; every hop repeats steps 1–4.
 6. Stream the response body, read at most 1 MB; total time is bounded by the timeout.
-7. Classify the result with `error_type`: `timeout`, `dns`, `tls`, `refused`, `status`, `keyword`, `blocked`.
+7. Classify the result with `error_type`: `timeout`, `dns`, `tls`, `refused`, `status`, `keyword`, `blocked`, `cert_expiring`.
 
 | Target | Default | Setting |
 | --- | --- | --- |
@@ -154,7 +154,7 @@ Telegram rules:
 
 | Table | Key points | Version |
 | --- | --- | --- |
-| `Monitor` | owner, type (http/keyword/tcp/ssl), interval_s ≥ 30, thresholds, counters, state (unknown/up/down/paused), next_check_at. Index `(is_active, next_check_at)`. Encrypted headers | v0.1 |
+| `Monitor` | owner, type (http/keyword/tcp/ssl), interval_s ≥ 30, thresholds, counters, state (unknown/up/down/paused), next_check_at. Index `(is_active, next_check_at)`. Encrypted headers. SSL (v0.2): cert_expiry_days, cert_expires_at (null when the last check saw no trusted certificate) | v0.1 |
 | `CheckResult` | BigAutoField; ok, status_code, response_ms, error_type, error_detail (truncated). Index `(monitor, checked_at DESC)` | v0.1 |
 | `DailyStat` | total, ok_count, avg_ms, p95_ms. Unique `(monitor, day)` | v0.1 |
 | `Incident` | started_at, resolved_at, cause, first/last_failure. Partial unique index | v0.1 |

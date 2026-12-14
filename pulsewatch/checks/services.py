@@ -15,24 +15,20 @@ from django.utils import timezone
 from pulsewatch.core.net import net_policy
 from pulsewatch.engine.http import run_http_check
 from pulsewatch.engine.netguard import Resolver
-from pulsewatch.engine.types import CheckSpec
+from pulsewatch.engine.ssl import run_ssl_check
+from pulsewatch.engine.tcp import run_tcp_check
+from pulsewatch.engine.types import CheckOutcome, HttpCheckSpec, SslCheckSpec, TcpCheckSpec
 from pulsewatch.incidents.services import STATE_FIELDS, evaluate
-from pulsewatch.monitors.models import Monitor
+from pulsewatch.monitors.models import DEFAULT_SSL_PORT, Monitor
 from pulsewatch.notifications.outbox import queue_transition
 
 from .models import CheckResult
 
 logger = logging.getLogger(__name__)
 
-HTTP_TYPES = frozenset({Monitor.Type.HTTP, Monitor.Type.KEYWORD})
 
-
-class UnsupportedMonitorType(ValueError):
-    """The monitor's type has no check implementation yet (TCP and SSL arrive in v0.2)."""
-
-
-def build_spec(monitor: Monitor) -> CheckSpec:
-    return CheckSpec(
+def http_spec(monitor: Monitor) -> HttpCheckSpec:
+    return HttpCheckSpec(
         url=monitor.url,
         user_agent=settings.PULSEWATCH_USER_AGENT,
         method=monitor.method,
@@ -42,6 +38,26 @@ def build_spec(monitor: Monitor) -> CheckSpec:
         keyword=monitor.keyword if monitor.type == Monitor.Type.KEYWORD else "",
         timeout_s=float(monitor.timeout_s),
     )
+
+
+def _run_engine(
+    monitor: Monitor, resolver: Resolver | None, transport: httpx.BaseTransport | None
+) -> CheckOutcome:
+    """Run the kind of check that fits the monitor's type."""
+    policy, timeout_s = net_policy(), float(monitor.timeout_s)
+    if monitor.type == Monitor.Type.TCP:
+        # Monitor.clean() requires a port; 0 would fail the check, not crash it.
+        tcp_spec = TcpCheckSpec(host=monitor.host, port=monitor.port or 0, timeout_s=timeout_s)
+        return run_tcp_check(tcp_spec, policy, resolver=resolver)
+    if monitor.type == Monitor.Type.SSL:
+        ssl_spec = SslCheckSpec(
+            host=monitor.host,
+            port=monitor.port or DEFAULT_SSL_PORT,
+            cert_expiry_days=monitor.cert_expiry_days,
+            timeout_s=timeout_s,
+        )
+        return run_ssl_check(ssl_spec, policy, resolver=resolver)
+    return run_http_check(http_spec(monitor), policy, resolver=resolver, transport=transport)
 
 
 def run_check(
@@ -61,13 +77,8 @@ def run_check(
     harmless.
     `resolver` and `transport` replace DNS and the network in tests.
     """
-    if monitor.type not in HTTP_TYPES:
-        raise UnsupportedMonitorType(f"monitor type {monitor.type!r} cannot be checked yet")
-
     checked_at = timezone.now()
-    outcome = run_http_check(
-        build_spec(monitor), net_policy(), resolver=resolver, transport=transport
-    )
+    outcome = _run_engine(monitor, resolver, transport)
 
     with transaction.atomic():
         locked = Monitor.objects.select_for_update().only(*STATE_FIELDS).filter(pk=monitor.pk)
@@ -89,13 +100,16 @@ def run_check(
             error_detail=outcome.error_detail,
         )
         # update() instead of save(): never overwrite an edit made while the check ran.
-        Monitor.objects.filter(pk=current.pk).update(last_checked_at=checked_at)
+        Monitor.objects.filter(pk=current.pk).update(
+            last_checked_at=checked_at, cert_expires_at=outcome.cert_expires_at
+        )
         transition = evaluate(current, result)
         if transition is not None:
             # Same transaction as the state change: both are stored or neither is.
             queue_transition(transition)
 
     monitor.last_checked_at = checked_at
+    monitor.cert_expires_at = outcome.cert_expires_at
     monitor.state = current.state
     monitor.consecutive_failures = current.consecutive_failures
     monitor.consecutive_successes = current.consecutive_successes

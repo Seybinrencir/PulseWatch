@@ -2,7 +2,7 @@
 <tr id="monitor-{{ monitor.pk }}">
   <td class="max-w-md">
     <a class="font-semibold text-slate-900 hover:text-blue-600" href="{% url 'monitors:detail' monitor.pk %}">{{ monitor.name }}</a>
-    <div class="truncate text-xs text-slate-500">{{ monitor.get_type_display }} · {{ monitor.url }}</div>
+    <div class="truncate text-xs text-slate-500">{{ monitor.get_type_display }} · {{ monitor.target }}{% if monitor.cert_expires_at %} · {% if monitor.cert_days_left < 0 %}{% translate "expired" %}{% else %}{% blocktranslate count counter=monitor.cert_days_left %}expires in {{ counter }} day{% plural %}expires in {{ counter }} days{% endblocktranslate %}{% endif %}{% endif %}</div>
   </td>
   <td>{% include "monitors/partials/state_badge.html" %}</td>
   <td>

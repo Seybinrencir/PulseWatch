@@ -19,7 +19,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from django.views.decorators.vary import vary_on_headers
 
 from pulsewatch.checks.models import CheckResult
-from pulsewatch.checks.services import UnsupportedMonitorType, run_check
+from pulsewatch.checks.services import run_check
 from pulsewatch.incidents.models import Incident
 
 from .forms import MonitorForm
@@ -164,10 +164,7 @@ def monitor_check(request: HttpRequest, pk: int) -> HttpResponse:
         timezone.now() - monitor.last_checked_at < CHECK_NOW_COOLDOWN
     )
     if not recently:
-        try:
-            run_check(monitor)
-        except UnsupportedMonitorType:
-            messages.error(request, _("This monitor type cannot be checked yet."))
+        run_check(monitor)
 
     if _is_htmx(request):
         if request.POST.get("from") == "list":

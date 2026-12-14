@@ -20,6 +20,7 @@ class CheckResult(models.Model):
         STATUS = ErrorType.STATUS.value, _("Unexpected status code")
         KEYWORD = ErrorType.KEYWORD.value, _("Keyword not found")
         BLOCKED = ErrorType.BLOCKED.value, _("Blocked target")
+        CERT_EXPIRING = ErrorType.CERT_EXPIRING.value, _("Certificate expires soon")
 
     id = models.BigAutoField(primary_key=True)
     monitor = models.ForeignKey(

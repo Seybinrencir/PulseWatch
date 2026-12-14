@@ -10,9 +10,20 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from pulsewatch.core.fields import EncryptedJSONField
+from pulsewatch.engine.netguard import normalize_host
 
 MIN_INTERVAL_S = 30
 MAX_TIMEOUT_S = 60
+DEFAULT_SSL_PORT = 443
+
+
+def validate_host(value: str) -> None:
+    try:
+        normalize_host(value)
+    except ValueError:
+        raise ValidationError(
+            _("Enter only a host name or an IP address, e.g. example.com."), code="invalid_host"
+        ) from None
 
 
 class Monitor(models.Model):
@@ -21,6 +32,8 @@ class Monitor(models.Model):
         KEYWORD = "keyword", _("HTTP(S) keyword")
         TCP = "tcp", _("TCP port")
         SSL = "ssl", _("SSL certificate")
+
+    HTTP_TYPES = frozenset({Type.HTTP, Type.KEYWORD})
 
     class State(models.TextChoices):
         UNKNOWN = "unknown", _("Unknown")
@@ -55,13 +68,24 @@ class Monitor(models.Model):
     # {"Header-Name": "value"}; Fernet-encrypted because it often holds API keys.
     headers = EncryptedJSONField(_("custom headers"), default=dict, blank=True)
 
-    # TCP / SSL (v0.2)
-    host = models.CharField(_("host"), max_length=255, blank=True)
+    # TCP / SSL
+    host = models.CharField(_("host"), max_length=255, blank=True, validators=[validate_host])
     port = models.PositiveIntegerField(
         _("port"),
         null=True,
         blank=True,
         validators=[MinValueValidator(1), MaxValueValidator(65535)],
+    )
+
+    # SSL
+    cert_expiry_days = models.PositiveSmallIntegerField(
+        _("warn before expiry (days)"),
+        default=14,
+        validators=[MinValueValidator(1), MaxValueValidator(365)],
+    )
+    # What the last check saw, empty without a trusted certificate. Written by the check loop.
+    cert_expires_at = models.DateTimeField(
+        _("certificate expires at"), null=True, blank=True, editable=False
     )
 
     # Scheduling
@@ -121,16 +145,37 @@ class Monitor(models.Model):
 
     def clean(self) -> None:
         errors: dict[str, Any] = {}
-        if self.type in {self.Type.HTTP, self.Type.KEYWORD} and not self.url:
+        if self.is_http and not self.url:
             errors["url"] = _("A URL is required for HTTP monitors.")
         if self.type == self.Type.KEYWORD and not self.keyword:
             errors["keyword"] = _("A keyword is required for keyword monitors.")
-        if self.type in {self.Type.TCP, self.Type.SSL} and not self.host:
+        if not self.is_http and not self.host:
             errors["host"] = _("A host is required for this monitor type.")
         if self.type == self.Type.TCP and not self.port:
             errors["port"] = _("A port is required for TCP monitors.")
+        if self.type == self.Type.SSL and not self.port:
+            self.port = DEFAULT_SSL_PORT
         if errors:
             raise ValidationError(errors)
+
+    @property
+    def is_http(self) -> bool:
+        return self.type in self.HTTP_TYPES
+
+    @property
+    def target(self) -> str:
+        """What is checked, for display: the URL, or host:port for TCP and SSL monitors."""
+        if self.is_http:
+            return self.url
+        host = f"[{self.host}]" if ":" in self.host else self.host
+        return f"{host}:{self.port}"
+
+    @property
+    def cert_days_left(self) -> int | None:
+        """Full days until the certificate expires, negative once it has."""
+        if self.cert_expires_at is None:
+            return None
+        return (self.cert_expires_at - timezone.now()).days
 
     @property
     def header_names(self) -> list[str]:

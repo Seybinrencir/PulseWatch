@@ -9,10 +9,22 @@
       <div class="text-xs text-slate-500">{% translate "Uptime (24 h)" %}</div>
       <div class="mt-1 text-2xl font-bold">{% if stats.uptime is not None %}{{ stats.uptime|floatformat:2 }}%{% else %}—{% endif %}</div>
     </div>
-    <div class="card p-4">
-      <div class="text-xs text-slate-500">{% translate "Avg. response (24 h)" %}</div>
-      <div class="mt-1 text-2xl font-bold">{% if stats.avg_ms is not None %}{{ stats.avg_ms }} ms{% else %}—{% endif %}</div>
-    </div>
+    {% if monitor.type == "ssl" %}
+      <div class="card p-4">
+        <div class="text-xs text-slate-500">{% translate "Certificate expires in" %}</div>
+        {% if monitor.cert_expires_at %}
+          <div class="mt-1 text-2xl font-bold">{% if monitor.cert_days_left < 0 %}{% translate "Expired" %}{% else %}{% blocktranslate count counter=monitor.cert_days_left %}{{ counter }} day{% plural %}{{ counter }} days{% endblocktranslate %}{% endif %}</div>
+          <div class="mt-1 text-xs text-slate-500">{{ monitor.cert_expires_at|date:"SHORT_DATE_FORMAT" }}</div>
+        {% else %}
+          <div class="mt-1 text-2xl font-bold">—</div>
+        {% endif %}
+      </div>
+    {% else %}
+      <div class="card p-4">
+        <div class="text-xs text-slate-500">{% translate "Avg. response (24 h)" %}</div>
+        <div class="mt-1 text-2xl font-bold">{% if stats.avg_ms is not None %}{{ stats.avg_ms }} ms{% else %}—{% endif %}</div>
+      </div>
+    {% endif %}
     <div class="card p-4">
       <div class="text-xs text-slate-500">{% translate "Checks (24 h)" %}</div>
       <div class="mt-1 text-2xl font-bold">{{ stats.total }}</div>
@@ -53,7 +65,7 @@
           <tr>
             <th>{% translate "Time" %}</th>
             <th>{% translate "Result" %}</th>
-            <th>{% translate "Status code" %}</th>
+            {% if monitor.is_http %}<th>{% translate "Status code" %}</th>{% endif %}
             <th>{% translate "Response" %}</th>
             <th>{% translate "Detail" %}</th>
           </tr>
@@ -63,7 +75,7 @@
             <tr>
               <td class="whitespace-nowrap">{% include "monitors/partials/time.html" with value=result.checked_at %}</td>
               <td>{% if result.ok %}<span class="badge badge-up">{% translate "OK" %}</span>{% else %}<span class="badge badge-down">{{ result.get_error_type_display }}</span>{% endif %}</td>
-              <td>{{ result.status_code|default_if_none:"—" }}</td>
+              {% if monitor.is_http %}<td>{{ result.status_code|default_if_none:"—" }}</td>{% endif %}
               <td class="whitespace-nowrap">{% if result.response_ms is not None %}{{ result.response_ms }} ms{% else %}—{% endif %}</td>
               <td class="text-xs text-slate-500">{{ result.error_detail }}</td>
             </tr>

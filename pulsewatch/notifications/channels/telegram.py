@@ -58,8 +58,8 @@ def send(channel: NotificationChannel, message: Message) -> None:
 def render(message: Message) -> str:
     """Telegram's HTML subset. Everything that is not our own markup is escaped."""
     parts = [f"{ICONS.get(message.event, '')} <b>{_escape(message.title)}</b>".strip()]
-    if message.url:
-        parts.append(_escape(message.url))
+    if message.target:
+        parts.append(_escape(message.target))
     parts += [f"{_escape(label)}: {_escape(value)}" for label, value in message.lines]
     return "\n".join(parts)
 
