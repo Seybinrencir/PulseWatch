@@ -136,7 +136,7 @@ def test_client_address(settings, proxies, forwarded, expected):
 # --- Content-Security-Policy -------------------------------------------------------
 
 
-@pytest.mark.parametrize("path", ["/login/", "/healthz", "/admin/login/", "/no-such-page"])
+@pytest.mark.parametrize("path", ["/login/", "/setup/", "/healthz", "/admin/login/", "/nothing"])
 def test_every_response_has_a_strict_csp(client, path):
     policy = client.get(path).headers["Content-Security-Policy"]
 

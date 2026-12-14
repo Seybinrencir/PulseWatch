@@ -138,6 +138,7 @@ Discord and Slack rules:
 - Secrets (monitor `headers`, channel `config` incl. Telegram bot tokens) are Fernet-encrypted; the key comes from `.env`.
 - Tokens (API, status page) are stored only as hashes.
 - Login rate limiting, Django CSRF, an HTMX-compatible CSP.
+- While there is no user, the login page leads to the first-run wizard (`/setup/`). It creates the administrator and is closed for good as soon as there is a user.
 - Never write secrets to logs, error messages or `error_detail`.
 
 ### 5.7 Data retention

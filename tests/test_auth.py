@@ -10,14 +10,14 @@ def test_dashboard_requires_login(client):
     assert response.url.startswith("/login/")
 
 
-def test_login_page_renders(client):
+def test_login_page_renders(client, user):
     response = client.get("/login/")
 
     assert response.status_code == 200
     assert b"Log in" in response.content
 
 
-def test_login_page_has_password_toggle(client):
+def test_login_page_has_password_toggle(client, user):
     response = client.get("/login/")
     content = response.content.decode()
 
@@ -28,7 +28,7 @@ def test_login_page_has_password_toggle(client):
     assert 'type="button" hidden' in content
 
 
-def test_password_toggle_is_translated(client):
+def test_password_toggle_is_translated(client, user):
     response = client.get("/login/", HTTP_ACCEPT_LANGUAGE="tr")
     content = response.content.decode()
 

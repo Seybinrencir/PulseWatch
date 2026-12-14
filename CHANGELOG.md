@@ -20,6 +20,8 @@ All notable changes to this project are documented here. The format follows
 - Status pages: people without an account see the state, the uptime and the recent incidents
   of the monitors you choose, but never their addresses or the cause of an outage. A page is
   public or needs a private link, which you can replace.
+- First-run wizard: a new installation asks for the administrator account in the browser,
+  then helps to add a monitor and a notification channel. `createsuperuser` still works.
 
 ### Changed
 

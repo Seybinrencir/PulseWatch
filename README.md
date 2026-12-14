@@ -36,6 +36,8 @@ docker compose exec web python manage.py createsuperuser
 
 Open <http://localhost:8000>, log in and add your first monitor. On a server, put its name or address into `ALLOWED_HOSTS` in `.env` and run `docker compose up -d` again.
 
+From v0.2 on you can leave out the last command: your first visit asks for the administrator account, then helps you to add a monitor and a notification channel. Do this right after the start, because whoever opens PulseWatch first gets the account.
+
 **Update:** `docker compose pull && docker compose up -d`. Database changes are applied on start.
 
 **Back up** the database and keep a copy of `.env` somewhere else. Without its `FERNET_KEY`, stored bot tokens and other secrets cannot be read.
@@ -228,7 +230,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Architectu
 | v0.1-alpha | HTTP check engine with SSRF protection, monitor screens, "Check now" *(done)* |
 | v0.1-beta | Background checks (Celery), incidents, dashboard *(done)* |
 | v0.1.0 | Email, webhook and Telegram notifications, data retention, published image *(done)* |
-| v0.2 | TCP and SSL expiry checks, Discord/Slack, status pages, charts |
+| v0.2 | TCP and SSL expiry checks, Discord/Slack, charts, status pages, first-run wizard |
 | v0.3 | Multiple users and roles, REST API, monitors as YAML, Prometheus `/metrics` |
 
 ## License

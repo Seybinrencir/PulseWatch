@@ -22,6 +22,7 @@ Only the latest release gets security fixes.
 
 ## What you need to take care of
 
+- Create the administrator account right after the first start. Until then, whoever opens PulseWatch first can do it *(v0.2)*.
 - Keep `.env` private and back it up separately from the database. Without `FERNET_KEY`, the encrypted settings cannot be recovered.
 - Use HTTPS if PulseWatch is reachable from the internet: put a reverse proxy in front of it and set `SECURE_COOKIES=true`, `CSRF_TRUSTED_ORIGINS` and `TRUSTED_PROXY_COUNT` in `.env`.
 - Everyone who can log in can make the server send requests. Only give accounts to people you trust, especially with `PULSEWATCH_ALLOW_PRIVATE_TARGETS=true`.

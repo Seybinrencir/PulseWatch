@@ -77,6 +77,11 @@ def _formfield(field: models.Field[Any, Any], **kwargs: Any) -> forms.Field | No
     return field.formfield(**kwargs)
 
 
+def _check_scheme(url: str) -> None:
+    if url and urlsplit(url).scheme.lower() not in ("http", "https"):
+        raise forms.ValidationError(_("Only http:// and https:// URLs can be monitored."))
+
+
 class ChannelChoiceField(forms.ModelMultipleChoiceField):  # type: ignore[type-arg]
     def label_from_instance(self, obj: NotificationChannel) -> str:
         label = f"{obj.name} · {obj.get_kind_display()}"
@@ -158,8 +163,7 @@ class MonitorForm(forms.ModelForm):  # type: ignore[type-arg]
 
     def clean_url(self) -> str:
         url: str = self.cleaned_data["url"]
-        if url and urlsplit(url).scheme.lower() not in ("http", "https"):
-            raise forms.ValidationError(_("Only http:// and https:// URLs can be monitored."))
+        _check_scheme(url)
         return url
 
     def clean_headers_text(self) -> dict[str, str] | None:
@@ -215,4 +219,41 @@ class MonitorForm(forms.ModelForm):  # type: ignore[type-arg]
                 # the check loop, which may have changed them while the form was open.
                 monitor.save(update_fields=saved_fields)
             monitor.channels.set(self.cleaned_data["channels"])  # type: ignore[attr-defined]
+        return monitor
+
+
+class FirstMonitorForm(forms.ModelForm):  # type: ignore[type-arg]
+    """For the first-run wizard: only the address; the rest keeps its default."""
+
+    class Meta:
+        model = Monitor
+        formfield_callback = _formfield
+        fields = ["url", "name"]
+        widgets = {
+            "url": forms.URLInput(attrs={"placeholder": "https://example.com", "autofocus": True}),
+        }
+        help_texts = {"name": _("If this is empty, the host name is used.")}
+
+    def __init__(self, *args: Any, owner: User, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.instance.owner = owner
+        self.fields["url"].required = True
+        self.fields["name"].required = False
+
+    def clean_url(self) -> str:
+        url: str = self.cleaned_data["url"]
+        _check_scheme(url)
+        return url
+
+    def clean_name(self) -> str:
+        host = urlsplit(self.cleaned_data.get("url", "")).hostname or ""
+        return self.cleaned_data["name"] or host[:120]
+
+    def save(self, commit: bool = True) -> Monitor:
+        monitor: Monitor = super().save(commit)
+        if commit:
+            # As in the full form: a new monitor notifies every channel.
+            monitor.channels.set(  # type: ignore[attr-defined]
+                NotificationChannel.objects.filter(owner_id=monitor.owner_id, is_active=True)
+            )
         return monitor

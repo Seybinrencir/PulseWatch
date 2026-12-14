@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PulseWatch\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 16:06+0000\n"
+"POT-Creation-Date: 2026-12-14 13:15+0000\n"
 "Language: tr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -23,9 +23,18 @@ msgstr "Tercihler"
 msgid "Accounts"
 msgstr "Hesaplar"
 
+#, python-format
+msgid "Monitor “%(name)s” created."
+msgstr "“%(name)s” monitörü oluşturuldu."
+
 msgid "Too many failed login attempts. Try again in a few minutes."
 msgstr ""
 "Çok fazla başarısız giriş denemesi. Birkaç dakika sonra tekrar deneyin."
+
+msgid "At least 8 characters, not only numbers and not a common password."
+msgstr ""
+"En az 8 karakter; yalnızca rakamlardan oluşmamalı ve yaygın bir parola "
+"olmamalı."
 
 msgid "language"
 msgstr "dil"
@@ -211,6 +220,9 @@ msgstr "Satır %(line)d: değer çok uzun."
 msgid "At most %(count)d headers are allowed."
 msgstr "En fazla %(count)d başlık eklenebilir."
 
+msgid "Only http:// and https:// URLs can be monitored."
+msgstr "Yalnızca http:// ve https:// adresleri izlenebilir."
+
 #, python-format
 msgid "%(channel)s (off)"
 msgstr "%(channel)s (kapalı)"
@@ -256,14 +268,14 @@ msgstr ""
 "Şu an tanımlı: %(names)s. Korumak için boş bırakın; buraya yazılanlar mevcut "
 "başlıkların yerini alır."
 
-msgid "Only http:// and https:// URLs can be monitored."
-msgstr "Yalnızca http:// ve https:// adresleri izlenebilir."
-
 msgid "The timeout must be shorter than the interval."
 msgstr "Zaman aşımı, kontrol aralığından kısa olmalıdır."
 
 msgid "Either remove the headers or enter new ones, not both."
 msgstr "Başlıkları ya kaldırın ya da yenilerini girin, ikisini birden değil."
+
+msgid "If this is empty, the host name is used."
+msgstr "Boş bırakılırsa sunucu adı kullanılır."
 
 msgid "Enter only a host name or an IP address, e.g. example.com."
 msgstr "Yalnızca sunucu adı veya IP adresi girin, örn. example.com."
@@ -369,10 +381,6 @@ msgstr "Bu monitör türü için sunucu gereklidir."
 
 msgid "A port is required for TCP monitors."
 msgstr "TCP monitörleri için port gereklidir."
-
-#, python-format
-msgid "Monitor “%(name)s” created."
-msgstr "“%(name)s” monitörü oluşturuldu."
 
 #, python-format
 msgid "Monitor “%(name)s” saved."
@@ -1062,6 +1070,41 @@ msgstr "Parolayı göster"
 
 msgid "Hide password"
 msgstr "Parolayı gizle"
+
+msgid "Welcome to PulseWatch"
+msgstr "PulseWatch'a hoş geldiniz"
+
+msgid "Create the administrator account. You log in with it from now on."
+msgstr ""
+"Yönetici hesabını oluşturun. Bundan sonra bu hesapla giriş yapacaksınız."
+
+msgid "Create account"
+msgstr "Hesap oluştur"
+
+msgid "Setup"
+msgstr "Kurulum"
+
+#, python-format
+msgid "Step %(step)s of 3"
+msgstr "Adım %(step)s / 3"
+
+msgid ""
+"Which website or API should PulseWatch check? You can change the details and "
+"add more later."
+msgstr ""
+"PulseWatch hangi web sitesini veya API'yi kontrol etsin? Ayrıntıları sonra "
+"değiştirebilir, yenilerini ekleyebilirsiniz."
+
+msgid "Skip"
+msgstr "Atla"
+
+msgid "Get notified"
+msgstr "Bildirim alın"
+
+msgid ""
+"Where should PulseWatch send a message when a monitor goes down or recovers?"
+msgstr ""
+"Bir monitör çöktüğünde veya düzeldiğinde PulseWatch nereye mesaj göndersin?"
 
 msgid "Delete status page"
 msgstr "Durum sayfasını sil"
