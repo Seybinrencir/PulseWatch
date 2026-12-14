@@ -34,6 +34,9 @@ ALLOW_EVERYTHING_LISTED = NetPolicy(
         ("::ffff:169.254.169.254", "cloud metadata"),
         ("64:ff9b::7f00:1", "loopback"),  # NAT64 form of 127.0.0.1
         ("2002:7f00:1::1", "loopback"),  # 6to4 form of 127.0.0.1
+        # A zone does not make it another address.
+        ("fd00:ec2::254%1", "cloud metadata"),
+        ("::1%eth0", "loopback"),
     ],
 )
 def test_always_blocked_whatever_the_settings(address, reason):

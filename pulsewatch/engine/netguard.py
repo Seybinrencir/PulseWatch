@@ -121,6 +121,9 @@ def _embedded_addresses(ip: IPAddress) -> list[IPAddress]:
     """
     if isinstance(ip, ipaddress.IPv4Address):
         return [ip]
+    if ip.scope_id is not None:
+        # A zone ("fd00:ec2::254%1") would make the address differ from the listed ones.
+        ip = ipaddress.IPv6Address(int(ip))
     if ip.ipv4_mapped is not None:
         return [ip.ipv4_mapped]
     # Embedded IPv4 first, so the reported reason names what the address really reaches.

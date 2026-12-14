@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- The cloud metadata address `fd00:ec2::254` is also blocked when it is written with a zone
+  ID (`fd00:ec2::254%1`). This only affected installations that allow private targets.
+
 ## [0.1.0] - 2026-12-12
 
 The first release.
