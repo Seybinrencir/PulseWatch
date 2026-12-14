@@ -17,7 +17,7 @@ from pulsewatch.notifications.channels import SENDERS, SendError
 from pulsewatch.notifications.messages import delivery_message, format_duration
 from pulsewatch.notifications.models import NotificationDelivery
 from pulsewatch.notifications.outbox import send_test
-from tests.conftest import BOT_TOKEN
+from tests.conftest import BOT_TOKEN, DISCORD_URL, SLACK_URL
 from tests.engine.conftest import PUBLIC_IP, respond
 
 pytestmark = pytest.mark.django_db
@@ -191,6 +191,184 @@ def test_bot_token_never_reaches_errors_or_logs(make_channel, telegram_api, capl
     secret = BOT_TOKEN.partition(":")[2]
     assert secret not in error.value.detail
     assert secret not in caplog.text
+
+
+# --- Discord and Slack -------------------------------------------------------------
+
+
+@pytest.fixture
+def chat_api(request, kind):
+    """The mocked service of the parametrized `kind`."""
+    return request.getfixturevalue(f"{kind}_api")
+
+
+def test_discord_message(make_channel, discord_api, send):
+    send(make_channel("discord"))
+
+    request = discord_api.calls.last.request
+    assert request.headers["host"] == "discord.com"
+    payload = json.loads(request.content)
+    assert payload["allowed_mentions"] == {"parse": []}
+    assert payload["content"].splitlines() == [
+        r"🔴 **DOWN: Shop \<main> & API**",
+        "<https://shop.example.com/?a=1&b=2>",
+        "Cause: Unexpected status code (expected status 200, got 503)",
+        "Down since: 12/12/2026 10 a.m. (UTC)",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "shown"),
+    [
+        ("my_api_v2 *beta*", r"my\_api\_v2 \*beta\*"),
+        ("[click](https://evil.example)", r"\[click](https\://evil.example)"),
+        ("<@1234> ||x|| `y` ~~z~~ \\", r"\<@1234> \|\|x\|\| \`y\` \~\~z\~\~ \\"),
+    ],
+)
+def test_discord_markup_in_names_is_escaped(make_channel, discord_api, send, monitor, name, shown):
+    Monitor.objects.filter(pk=monitor.pk).update(name=name)
+    monitor.refresh_from_db()
+
+    send(make_channel("discord"))
+
+    content = json.loads(discord_api.calls.last.request.content)["content"]
+    assert content.splitlines()[0] == f"🔴 **DOWN: {shown}**"
+
+
+@pytest.mark.parametrize(
+    ("fields", "shown"),
+    [
+        ({"type": "tcp", "host": "db_1.example.com", "port": 5432}, r"db\_1.example.com:5432"),
+        # Not a link that "<...>" could hold.
+        ({"url": "https://example.com/<a>_b"}, r"https\://example.com/\<a>\_b"),
+    ],
+)
+def test_discord_targets(make_channel, discord_api, send, monitor, fields, shown):
+    Monitor.objects.filter(pk=monitor.pk).update(**fields)
+    monitor.refresh_from_db()
+
+    send(make_channel("discord"))
+
+    content = json.loads(discord_api.calls.last.request.content)["content"]
+    assert content.splitlines()[1] == shown
+
+
+def test_discord_message_fits_the_limit(make_channel, discord_api, send, monitor):
+    Monitor.objects.filter(pk=monitor.pk).update(
+        name="_" * 120, url="https://shop.example.com/<>" + "_" * 2000
+    )
+    monitor.refresh_from_db()
+
+    send(make_channel("discord"), cause_detail="_" * 300)
+
+    assert len(json.loads(discord_api.calls.last.request.content)["content"]) <= 2000
+
+
+def test_slack_message(make_channel, slack_api, send):
+    send(make_channel("slack"), event="up")
+
+    request = slack_api.calls.last.request
+    assert request.headers["host"] == "hooks.slack.com"
+    payload = json.loads(request.content)
+    assert payload["unfurl_links"] is payload["unfurl_media"] is False
+    assert payload["text"].splitlines() == [
+        "🟢 *UP: Shop &lt;main&gt; &amp; API*",
+        "https://shop.example.com/?a=1&amp;b=2",
+        "Downtime: 12 minutes",
+        "Recovered: 12/12/2026 10:12 a.m. (UTC)",
+        "Cause: Unexpected status code (expected status 200, got 503)",
+    ]
+
+
+@pytest.mark.parametrize(("kind", "field"), [("discord", "content"), ("slack", "text")])
+def test_chat_message_in_turkish(make_channel, chat_api, send, kind, field):
+    send(make_channel(kind, language="tr"))
+
+    text = json.loads(chat_api.calls.last.request.content)[field]
+    assert "ÇÖKTÜ: Shop" in text
+    assert "Neden: Beklenmeyen durum kodu" in text
+
+
+@pytest.mark.parametrize(
+    ("kind", "status", "body", "detail"),
+    [
+        ("discord", 401, '{"message": "Invalid Webhook Token"}', "Invalid Webhook Token"),
+        ("discord", 404, '{"message": "Unknown Webhook"}', "Unknown Webhook"),
+        ("slack", 403, "action_prohibited", "action_prohibited"),
+        ("slack", 404, "no_service", "no_service"),
+        ("slack", 410, "channel_is_archived", "channel_is_archived"),
+    ],
+)
+def test_chat_client_errors_are_permanent(make_channel, chat_api, send, kind, status, body, detail):
+    chat_api.mock(side_effect=respond(status, body))
+
+    with pytest.raises(SendError) as error:
+        send(make_channel(kind))
+
+    assert error.value.permanent is True
+    assert error.value.detail == f"{kind.title()} answered with {status}: {detail}"
+
+
+@pytest.mark.parametrize("kind", ["discord", "slack"])
+def test_chat_429_honours_retry_after(make_channel, chat_api, send, kind):
+    body = '{"message": "You are being rate limited.", "retry_after": 299.4, "global": false}'
+    chat_api.mock(side_effect=respond(429, body, headers={"retry-after": "300"}))
+
+    with pytest.raises(SendError) as error:
+        send(make_channel(kind))
+
+    assert error.value.permanent is False
+    assert error.value.retry_after == 300
+
+
+@pytest.mark.parametrize("kind", ["discord", "slack"])
+@pytest.mark.parametrize("body", ["", "<html>Bad Gateway</html>", "[]", "\xff"])
+def test_chat_server_errors_are_retried(make_channel, chat_api, send, kind, body):
+    chat_api.mock(side_effect=respond(502, body))
+
+    with pytest.raises(SendError) as error:
+        send(make_channel(kind))
+
+    assert error.value.permanent is False
+    assert error.value.detail == f"{kind.title()} answered with 502: no description"
+
+
+@pytest.mark.parametrize("kind", ["discord", "slack"])
+@pytest.mark.parametrize(
+    "url", [None, "https://evil.example/api/webhooks/1/x", "http://169.254.169.254/"]
+)
+def test_only_the_service_itself_is_contacted(make_channel, notification_network, send, kind, url):
+    anything = notification_network.route().mock(side_effect=respond(200))
+
+    with pytest.raises(SendError, match="no valid webhook URL") as error:
+        send(make_channel(kind, config={"webhook_url": url} if url else {}))
+
+    assert error.value.permanent is True
+    assert not anything.called
+
+
+@pytest.mark.parametrize(("kind", "url"), [("discord", DISCORD_URL), ("slack", SLACK_URL)])
+@pytest.mark.parametrize("answer", ["connect", "timeout", "echo", "redirect", "bug"])
+def test_webhook_token_never_reaches_errors_or_logs(
+    make_channel, chat_api, caplog, kind, url, answer
+):
+    caplog.set_level("DEBUG")
+    token = url.rpartition("/")[2]
+    chat_api.mock(
+        side_effect={
+            "connect": httpx.ConnectError(f"failed for {url}"),
+            "timeout": httpx.ReadTimeout(f"timeout for {url}"),
+            "echo": respond(404, json.dumps({"message": f"no webhook {token}"})),
+            "redirect": respond(302, headers={"location": f"https://evil.example/{token}"}),
+            "bug": RuntimeError(f"bug while calling {url}"),
+        }[answer]
+    )
+
+    with pytest.raises(SendError) as error:
+        send_test(make_channel(kind))
+
+    assert token not in error.value.detail
+    assert token not in caplog.text
 
 
 # --- Webhook -----------------------------------------------------------------------

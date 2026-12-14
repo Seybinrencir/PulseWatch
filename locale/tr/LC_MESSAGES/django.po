@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PulseWatch\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 16:00+0000\n"
+"POT-Creation-Date: 2026-12-14 16:02+0000\n"
 "Language: tr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -413,6 +413,20 @@ msgstr "Bu, @BotFather'ın verdiği bir bot token'ına benzemiyor."
 msgid "Enter a numeric chat ID or an @channel name."
 msgstr "Sayısal bir sohbet kimliği veya bir @kanal adı girin."
 
+msgid "Webhook URL"
+msgstr "Webhook URL'si"
+
+msgid "A webhook URL is saved. Leave empty to keep it."
+msgstr "Kayıtlı bir webhook URL'si var. Değiştirmemek için boş bırakın."
+
+#, python-format
+msgid "Stored encrypted. It starts with %(start)s"
+msgstr "Şifrelenmiş olarak saklanır. Şununla başlar: %(start)s"
+
+#, python-format
+msgid "Enter the whole webhook URL. It starts with %(start)s"
+msgstr "Webhook URL'sinin tamamını girin. Şununla başlar: %(start)s"
+
 #, python-format
 msgid "UP: %(name)s"
 msgstr "DÜZELDİ: %(name)s"
@@ -459,6 +473,12 @@ msgstr "Webhook"
 
 msgid "Telegram"
 msgstr "Telegram"
+
+msgid "Discord"
+msgstr "Discord"
+
+msgid "Slack"
+msgstr "Slack"
 
 msgid "Language of the messages sent to this channel."
 msgstr "Bu kanala gönderilen mesajların dili."
@@ -791,6 +811,41 @@ msgstr ""
 msgid "Enter both below, save, then press “Send test notification”."
 msgstr ""
 "İkisini de aşağıya girip kaydedin, sonra “Test bildirimi gönder”e basın."
+
+msgid "Setting up Discord"
+msgstr "Discord kurulumu"
+
+msgid ""
+"In Discord, open the settings of the channel that should get the messages "
+"and choose “Integrations”."
+msgstr ""
+"Discord'da mesajların gideceği kanalın ayarlarını açın ve “Entegrasyonlar”ı "
+"(Integrations) seçin."
+
+msgid "Create a webhook and copy its URL."
+msgstr "Bir webhook oluşturup URL'sini kopyalayın."
+
+msgid "Paste the URL below, save, then press “Send test notification”."
+msgstr ""
+"URL'yi aşağıya yapıştırıp kaydedin, sonra “Test bildirimi gönder”e basın."
+
+msgid "Setting up Slack"
+msgstr "Slack kurulumu"
+
+msgid "Create an app for your workspace at this address:"
+msgstr "Bu adreste çalışma alanınız için bir uygulama oluşturun:"
+
+msgid "Open “Incoming Webhooks” in the settings of the app and turn it on."
+msgstr ""
+"Uygulamanın ayarlarında “Incoming Webhooks” sayfasını açın ve özelliği "
+"etkinleştirin."
+
+msgid ""
+"Press “Add New Webhook to Workspace”, choose a channel and copy the new "
+"webhook URL."
+msgstr ""
+"“Add New Webhook to Workspace” düğmesine basın, bir kanal seçin ve yeni "
+"webhook URL'sini kopyalayın."
 
 msgid "Add channel:"
 msgstr "Kanal ekle:"

@@ -12,6 +12,7 @@ All notable changes to this project are documented here. The format follows
 - SSL certificate monitors: a check fails when the certificate expires in fewer days than you
   set (14 by default), has expired, is not trusted or belongs to another host. The dashboard
   shows the days left.
+- Notifications to Discord and Slack, through the webhook of a channel.
 - Webhook messages carry `host` and `port` in `monitor`. They are `null` for HTTP monitors;
   for TCP and SSL monitors `url` is `null` instead.
 

@@ -78,7 +78,7 @@ Ask the user before adding a new app or top-level folder.
 - Tasks are idempotent and use `acks_late`.
 
 ### 5.3 netguard (SSRF protection)
-Every check **and** every outbound notification request (webhook, Telegram) goes through `engine/netguard.py`: HTTP requests through `guarded_request`, TCP and SSL checks through `guarded_connect` (steps 2–4 below, then the bare socket). Direct calls such as `httpx.get(...)` or `socket.create_connection(...)` are forbidden.
+Every check **and** every outbound notification request (webhook, Telegram, Discord, Slack) goes through `engine/netguard.py`: HTTP requests through `guarded_request`, TCP and SSL checks through `guarded_connect` (steps 2–4 below, then the bare socket). Direct calls such as `httpx.get(...)` or `socket.create_connection(...)` are forbidden.
 
 1. Only `http` and `https` schemes.
 2. Resolve the host and collect all A and AAAA records.
@@ -109,13 +109,14 @@ Every check **and** every outbound notification request (webhook, Telegram) goes
 - One "down" and one "up" notification per incident (optional reminder every N hours while down).
 - Every channel has a "Send test notification" action in the UI.
 
-Channels in v0.1:
+Channels:
 
 | Channel | Config (Fernet-encrypted) | Notes |
 | --- | --- | --- |
 | Email | recipient list; SMTP settings come from `.env` | Plain text + HTML body |
 | Webhook | URL, optional secret | JSON body, HMAC-SHA256 signature in `X-PulseWatch-Signature` |
 | Telegram | bot token, chat ID | See below |
+| Discord, Slack (v0.2) | webhook URL | See below |
 
 Telegram rules:
 - Use the Bot API `sendMessage` endpoint (`https://api.telegram.org/bot<token>/sendMessage`) with `chat_id`, `text`, `parse_mode=HTML`. Escape monitor names and URLs before inserting them into HTML.
@@ -124,6 +125,12 @@ Telegram rules:
 - Message content: status (DOWN/UP), monitor name, URL, cause (`error_type` + short detail), time, and outage duration on recovery. Use the channel's language setting (see 5.8).
 - No polling, no webhooks *from* Telegram, no third-party Telegram library in v0.1: one HTTP call through netguard is enough.
 - README explains setup: create a bot with BotFather, get the chat ID, paste both into the channel form, press "Send test notification".
+
+Discord and Slack rules:
+- One POST to the webhook URL of a channel. Only the official hosts are accepted (pattern in each channel module).
+- The webhook URL is a secret like the bot token: never send it back to the browser, log it or put it into `last_error`.
+- Escape names and details for the markup of the service, and allow no mentions.
+- Honor the `Retry-After` header of a `429`; treat `400`/`401`/`403`/`404`/`410` as permanent failures. Discord restricts clients that keep calling a deleted webhook.
 
 ### 5.6 Security
 - Minimum check interval is 30 seconds (validated in the model and the form).
@@ -158,7 +165,7 @@ Telegram rules:
 | `CheckResult` | BigAutoField; ok, status_code, response_ms, error_type, error_detail (truncated). Index `(monitor, checked_at DESC)` | v0.1 |
 | `DailyStat` | total, ok_count, avg_ms, p95_ms. Unique `(monitor, day)` | v0.1 |
 | `Incident` | started_at, resolved_at, cause, first/last_failure. Partial unique index | v0.1 |
-| `NotificationChannel` | owner, kind (email/webhook/telegram; discord/slack in v0.2), name, language (en/tr), config (Fernet JSON), is_active | v0.1 |
+| `NotificationChannel` | owner, kind (email/webhook/telegram/discord/slack), name, language (en/tr), config (Fernet JSON), is_active | v0.1 |
 | `MonitorChannel` | monitor ↔ channel | v0.1 |
 | `NotificationDelivery` | outbox: event, status, attempts, next_attempt_at, last_error | v0.1 |
 | `StatusPage` + `StatusPageMonitor` | slug, is_public, access_token_hash | v0.2 |

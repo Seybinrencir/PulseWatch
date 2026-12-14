@@ -14,12 +14,14 @@ MAX_ERROR_LENGTH = 300
 
 
 class NotificationChannel(models.Model):
-    """Where notifications go: a mailbox list, a webhook or a Telegram chat."""
+    """Where notifications go: a mailbox list, a webhook or a chat."""
 
     class Kind(models.TextChoices):
         EMAIL = "email", _("Email")
         WEBHOOK = "webhook", _("Webhook")
         TELEGRAM = "telegram", _("Telegram")
+        DISCORD = "discord", _("Discord")
+        SLACK = "slack", _("Slack")
 
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -40,6 +42,7 @@ class NotificationChannel(models.Model):
     #   email:    {"recipients": ["ops@example.com", ...]}
     #   webhook:  {"url": "https://...", "secret": "..." (optional)}
     #   telegram: {"bot_token": "123:ABC", "chat_id": "-100123"}
+    #   discord, slack: {"webhook_url": "https://..."}
     config = EncryptedJSONField(_("configuration"), default=dict)
     is_active = models.BooleanField(_("active"), default=True)
     monitors: models.ManyToManyField[Any, Any] = models.ManyToManyField(

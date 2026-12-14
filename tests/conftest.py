@@ -22,6 +22,10 @@ from tests.engine.conftest import PUBLIC_IP, FakeResolver, respond
 
 TELEGRAM_IP = "149.154.167.220"
 BOT_TOKEN = "123456789:AAExampleExampleExampleExample"
+DISCORD_IP = "162.159.135.232"
+DISCORD_URL = "https://discord.com/api/webhooks/1234/Example-Discord_Token"
+SLACK_IP = "3.68.175.98"
+SLACK_URL = "https://hooks.slack.com/services/T000/B000/ExampleSlackToken"
 
 LOCALE_DIR = Path(__file__).resolve().parent.parent / "locale"
 
@@ -52,6 +56,8 @@ def notification_network(monkeypatch):
     """
     resolver = FakeResolver()
     resolver.add("api.telegram.org", TELEGRAM_IP)
+    resolver.add("discord.com", DISCORD_IP)
+    resolver.add("hooks.slack.com", SLACK_IP)
     resolver.add("hooks.example.com", PUBLIC_IP)
     resolver.add("nas.lan", "192.168.1.20")
     router = respx.Router(assert_all_called=False)
@@ -73,11 +79,26 @@ def telegram_api(notification_network):
 
 
 @pytest.fixture
+def discord_api(notification_network):
+    """The mocked webhook; answers with the created message, as it does for `wait=true`."""
+    url = DISCORD_URL.replace("discord.com", DISCORD_IP) + "?wait=true"
+    return notification_network.post(url).mock(side_effect=respond(200, '{"id": "1"}'))
+
+
+@pytest.fixture
+def slack_api(notification_network):
+    url = SLACK_URL.replace("hooks.slack.com", SLACK_IP)
+    return notification_network.post(url).mock(side_effect=respond(200, "ok"))
+
+
+@pytest.fixture
 def make_channel(user):
     configs = {
         "email": {"recipients": ["ops@example.com"]},
         "webhook": {"url": "https://hooks.example.com/in"},
         "telegram": {"bot_token": BOT_TOKEN, "chat_id": "-100123"},
+        "discord": {"webhook_url": DISCORD_URL},
+        "slack": {"webhook_url": SLACK_URL},
     }
 
     def _make(kind="telegram", *, monitors=(), **kwargs):

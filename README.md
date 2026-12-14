@@ -12,7 +12,7 @@
 - HTTP(S) checks with status code and keyword matching
 - TCP port checks and SSL certificate expiry warnings *(v0.2)*
 - Automatic checks every 30 seconds or more, with incident tracking
-- Notifications by email, signed webhook and **Telegram**
+- Notifications by email, signed webhook and **Telegram**, and to Discord and Slack *(v0.2)*
 - SSRF-hardened check engine: no accidental requests to cloud metadata or your internal network
 - Encrypted secrets at rest
 - English interface, with Turkish available at the click of a button
@@ -98,6 +98,21 @@ If a message cannot be sent, PulseWatch tries again after 1, 5, 15 and 30 minute
 2. Send any message to your new bot, or add the bot to your group. A bot cannot write to you first.
 3. Open `https://api.telegram.org/bot<TOKEN>/getUpdates` in your browser, with your token in place of `<TOKEN>`. Your chat ID is the `id` number inside `"chat"`; group IDs are negative. If the result is empty, send another message and reload.
 4. In PulseWatch, add a **Telegram** channel with the token and the chat ID, save it and press **Send test notification**.
+
+### Discord *(v0.2)*
+
+1. In Discord, open the settings of the channel that should get the messages and choose **Integrations**.
+2. Create a webhook and copy its URL.
+3. In PulseWatch, add a **Discord** channel with that URL, save it and press **Send test notification**.
+
+### Slack *(v0.2)*
+
+1. Create an app for your workspace at <https://api.slack.com/apps>.
+2. Open **Incoming Webhooks** in the settings of the app and turn it on.
+3. Press **Add New Webhook to Workspace**, choose a channel and copy the new webhook URL.
+4. In PulseWatch, add a **Slack** channel with that URL, save it and press **Send test notification**.
+
+Anyone who knows a Discord or Slack webhook URL can post with it. PulseWatch stores it encrypted and does not show it again.
 
 ### Email
 
