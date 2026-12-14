@@ -193,7 +193,7 @@ def test_certificate_for_another_host(check):
     outcome = check(timedelta(days=60), certificate_name="other.example")
 
     assert outcome.error_type == ErrorType.TLS
-    assert "example.com" in outcome.error_detail
+    assert "is not valid for 'example.com'" in outcome.error_detail
 
 
 def test_untrusted_certificate(check):

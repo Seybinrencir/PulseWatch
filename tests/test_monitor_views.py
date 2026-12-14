@@ -410,7 +410,8 @@ def test_ssl_monitor_shows_the_expiry_date(logged_in, user, language, expected, 
 
     pages = logged_in.get("/").content.decode() + logged_in.get(detail_url).content.decode()
 
-    assert "example.com:443" in pages
+    assert "· example.com:443 ·" in pages  # in the list
+    assert ">example.com:443</p>" in pages  # on its own page
     for text in expected:
         assert text in pages
 
@@ -430,7 +431,7 @@ def test_http_details_are_only_shown_for_http_monitors(logged_in, user, monitor)
     tcp_page = logged_in.get(reverse("monitors:detail", args=[tcp.pk])).content.decode()
 
     assert "GET https://example.com/" in http_page
-    assert "example.com:5432" in tcp_page
+    assert ">example.com:5432</p>" in tcp_page
     for text in ("Expected status", "Custom headers", "Status code"):
         assert text in http_page
         assert text not in tcp_page
