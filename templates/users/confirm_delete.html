@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Delete user" %} · PulseWatch{% endblock %}
+
+{% block content %}
+<section class="card mx-auto mt-8 max-w-md">
+  <h1 class="text-xl font-bold">{% translate "Delete user" %}</h1>
+  <p class="mt-3">{% blocktranslate with name=edited_user.username %}Delete “{{ name }}”?{% endblocktranslate %}</p>
+  <p class="mt-1 text-sm text-slate-500">{% translate "The monitors, channels and status pages that this user has added stay. This cannot be undone." %}</p>
+  <form method="post" class="mt-6 flex flex-wrap gap-2">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-danger">{% translate "Delete" %}</button>
+    <a class="btn" href="{% url 'users:list' %}">{% translate "Cancel" %}</a>
+  </form>
+</section>
+{% endblock %}

@@ -140,12 +140,12 @@ class MonitorForm(forms.ModelForm):  # type: ignore[type-arg]
             "interval_s": _("At least 30 seconds."),
         }
 
-    def __init__(self, *args: Any, owner: User, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, user: User, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        self.instance.owner = owner
-        channels = NotificationChannel.objects.filter(owner=owner).defer("config").order_by("name")
+        channels = NotificationChannel.objects.defer("config").order_by("name")
         self.fields["channels"].queryset = channels  # type: ignore[attr-defined]
         if self.instance.pk is None:
+            self.instance.owner = user
             # A new monitor notifies every channel unless told otherwise.
             self.initial["channels"] = channels.filter(is_active=True)
         else:
@@ -234,9 +234,9 @@ class FirstMonitorForm(forms.ModelForm):  # type: ignore[type-arg]
         }
         help_texts = {"name": _("If this is empty, the host name is used.")}
 
-    def __init__(self, *args: Any, owner: User, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, user: User, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        self.instance.owner = owner
+        self.instance.owner = user
         self.fields["url"].required = True
         self.fields["name"].required = False
 
@@ -254,6 +254,6 @@ class FirstMonitorForm(forms.ModelForm):  # type: ignore[type-arg]
         if commit:
             # As in the full form: a new monitor notifies every channel.
             monitor.channels.set(  # type: ignore[attr-defined]
-                NotificationChannel.objects.filter(owner_id=monitor.owner_id, is_active=True)
+                NotificationChannel.objects.filter(is_active=True)
             )
         return monitor

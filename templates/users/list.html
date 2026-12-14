@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Users" %} · PulseWatch{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+  <h1 class="text-2xl font-bold">{% translate "Users" %}</h1>
+  <a class="btn btn-primary" href="{% url 'users:create' %}">{% translate "Add user" %}</a>
+</div>
+
+<div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-xs">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>{% translate "Username" %}</th>
+        <th>{% translate "Role" %}</th>
+        <th>{% translate "Status" %}</th>
+        <th>{% translate "Last login" %}</th>
+        <th><span class="sr-only">{% translate "Actions" %}</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for person in users %}
+        <tr>
+          <td>
+            <a class="font-semibold text-slate-900 hover:text-blue-600" href="{% url 'users:edit' person.pk %}">{{ person.username }}</a>
+            {% if person == user %}<span class="text-xs text-slate-500">{% translate "(you)" %}</span>{% endif %}
+          </td>
+          <td>{{ person.get_role_display }}</td>
+          <td>{% if not person.is_active %}<span class="badge badge-paused">{% translate "Locked" %}</span>{% elif person.must_change_password %}<span class="badge">{% translate "Temporary password" %}</span>{% else %}<span class="badge badge-up">{% translate "Active" %}</span>{% endif %}</td>
+          <td class="whitespace-nowrap">{% if person.last_login %}{% include "monitors/partials/time.html" with value=person.last_login %}{% else %}<span class="text-slate-400">{% translate "Never" %}</span>{% endif %}</td>
+          <td class="whitespace-nowrap">
+            <div class="flex justify-end gap-2">
+              <a class="btn btn-sm" href="{% url 'users:edit' person.pk %}">{% translate "Edit" %}</a>
+              {% if person != user %}<a class="btn btn-sm btn-danger" href="{% url 'users:delete' person.pk %}">{% translate "Delete" %}</a>{% endif %}
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

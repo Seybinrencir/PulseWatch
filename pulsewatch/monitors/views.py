@@ -1,6 +1,6 @@
 """Monitor screens. Every view works without JavaScript; HTMX only swaps fragments.
 
-All lookups are scoped to the logged-in user: another user's monitor is a 404.
+All users see all monitors. Who may change them is in accounts/permissions.py.
 """
 
 from datetime import timedelta
@@ -18,6 +18,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods, require_POST
 from django.views.decorators.vary import vary_on_headers
 
+from pulsewatch.accounts.permissions import editor_required
 from pulsewatch.checks.charts import DEFAULT_PERIOD, PERIODS, response_chart, uptime_bar
 from pulsewatch.checks.history import daily_history, uptime_percent
 from pulsewatch.checks.models import CheckResult
@@ -36,10 +37,6 @@ CHECK_NOW_COOLDOWN = timedelta(seconds=5)
 
 def _is_htmx(request: HttpRequest) -> bool:
     return request.headers.get("HX-Request") == "true"
-
-
-def _owned(request: HttpRequest, pk: int) -> Monitor:
-    return get_object_or_404(Monitor, pk=pk, owner_id=request.user.pk)
 
 
 def _with_last_result(monitors: QuerySet[Monitor]) -> list[Monitor]:
@@ -96,11 +93,11 @@ def _results_context(request: HttpRequest, monitor: Monitor) -> dict[str, Any]:
 @login_required
 def dashboard(request: HttpRequest) -> HttpResponse:
     """Home page: state summary, open and recent incidents, every monitor."""
-    monitors = _with_last_result(Monitor.objects.filter(owner_id=request.user.pk).order_by("name"))
+    monitors = _with_last_result(Monitor.objects.order_by("name"))
     counts = {state: 0 for state in Monitor.State.values}
     for monitor in monitors:
         counts[monitor.state] += 1
-    incidents = Incident.objects.filter(monitor__owner_id=request.user.pk).select_related("monitor")
+    incidents = Incident.objects.select_related("monitor")
     context = {
         "monitors": monitors,
         "counts": counts,
@@ -118,7 +115,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
 @vary_on_headers("HX-Request")
 @login_required
 def monitor_detail(request: HttpRequest, pk: int) -> HttpResponse:
-    monitor = _owned(request, pk)
+    monitor = get_object_or_404(Monitor, pk=pk)
     if _is_htmx(request) and request.headers.get("HX-Target") == "response-chart":
         context = _chart_context(request, monitor)
         return render(request, "monitors/partials/response_chart.html", context)
@@ -129,10 +126,10 @@ def monitor_detail(request: HttpRequest, pk: int) -> HttpResponse:
     return render(request, "monitors/detail.html", context)
 
 
-@login_required
+@editor_required
 @require_http_methods(["GET", "POST"])
 def monitor_create(request: HttpRequest) -> HttpResponse:
-    form = MonitorForm(request.POST or None, owner=request.user)  # type: ignore[arg-type]
+    form = MonitorForm(request.POST or None, user=request.user)  # type: ignore[arg-type]
     if request.method == "POST" and form.is_valid():
         monitor = form.save()
         messages.success(request, _("Monitor “%(name)s” created.") % {"name": monitor.name})
@@ -140,11 +137,11 @@ def monitor_create(request: HttpRequest) -> HttpResponse:
     return render(request, "monitors/form.html", {"form": form, "monitor": None})
 
 
-@login_required
+@editor_required
 @require_http_methods(["GET", "POST"])
 def monitor_edit(request: HttpRequest, pk: int) -> HttpResponse:
-    monitor = _owned(request, pk)
-    form = MonitorForm(request.POST or None, instance=monitor, owner=request.user)  # type: ignore[arg-type]
+    monitor = get_object_or_404(Monitor, pk=pk)
+    form = MonitorForm(request.POST or None, instance=monitor, user=request.user)  # type: ignore[arg-type]
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, _("Monitor “%(name)s” saved.") % {"name": monitor.name})
@@ -152,10 +149,10 @@ def monitor_edit(request: HttpRequest, pk: int) -> HttpResponse:
     return render(request, "monitors/form.html", {"form": form, "monitor": monitor})
 
 
-@login_required
+@editor_required
 @require_http_methods(["GET", "POST"])
 def monitor_delete(request: HttpRequest, pk: int) -> HttpResponse:
-    monitor = _owned(request, pk)
+    monitor = get_object_or_404(Monitor, pk=pk)
     if request.method == "POST":
         name = monitor.name
         monitor.delete()
@@ -167,11 +164,11 @@ def monitor_delete(request: HttpRequest, pk: int) -> HttpResponse:
     )
 
 
-@login_required
+@editor_required
 @require_POST
 def monitor_check(request: HttpRequest, pk: int) -> HttpResponse:
     """Run a check right away ("Check now")."""
-    monitor = _owned(request, pk)
+    monitor = get_object_or_404(Monitor, pk=pk)
     recently = monitor.last_checked_at and (
         timezone.now() - monitor.last_checked_at < CHECK_NOW_COOLDOWN
     )
@@ -188,10 +185,10 @@ def monitor_check(request: HttpRequest, pk: int) -> HttpResponse:
     return _redirect_back(request, monitor)
 
 
-@login_required
+@editor_required
 @require_POST
 def monitor_toggle_pause(request: HttpRequest, pk: int) -> HttpResponse:
-    monitor = _owned(request, pk)
+    monitor = get_object_or_404(Monitor, pk=pk)
     if monitor.is_active:
         pause_monitor(monitor)
         messages.success(request, _("Monitor “%(name)s” paused.") % {"name": monitor.name})

@@ -24,7 +24,7 @@ PulseWatch is a **self-hosted** uptime monitor. It checks websites, APIs and TCP
 | --- | --- |
 | Primary language | **English.** Code, identifiers, comments, commit messages, docs, log messages and the default UI are all in English |
 | UI languages | English (default) + Turkish, selectable by the user, from v0.1 (see 5.8) |
-| User model | Multi-user schema (`owner` on every owned table), single-admin UI in v0.1 |
+| User model | One installation is one shared workspace with the roles viewer, editor and admin (see 5.11). No teams, no rights per monitor |
 | Frontend | Django Templates + HTMX + Tailwind (standalone CLI). No Node.js, no React |
 | Monitoring scope | v0.1: HTTP(S) + keyword. v0.2: TCP + SSL expiry. Later: DNS. No ICMP ping |
 | Notification channels | v0.1: email, generic webhook, **Telegram**. v0.2: Discord, Slack |
@@ -39,7 +39,7 @@ PulseWatch is a **self-hosted** uptime monitor. It checks websites, APIs and TCP
 pulsewatch/
 ├── config/              settings/{base,dev,prod}.py, celery.py, urls.py
 ├── pulsewatch/
-│   ├── accounts/        users, login, profile (incl. language preference)
+│   ├── accounts/        users, roles (permissions.py), login, own account (incl. language)
 │   ├── monitors/        Monitor model, forms, HTMX views
 │   ├── checks/          dispatcher, run_check task, CheckResult, retention
 │   ├── engine/          pure Python: http.py, tcp.py, ssl.py, netguard.py
@@ -160,7 +160,7 @@ Discord and Slack rules:
 
 ### 5.9 Status pages (v0.2)
 - Visitors see names, states, uptime and incident times of the chosen monitors. Never a URL, host, `error_type`, `error_detail` or the owner.
-- A private page is open to its owner and to sessions that hold the current token hash. Everyone else gets a 403 that does not even contain the title.
+- A private page is open to every logged-in user and to sessions that hold the current token hash. Everyone else gets a 403 that does not even contain the title.
 - The private link is `/status/<slug>/#<token>`. Browsers do not send the part after `#`, so the token stays out of access logs; `static/js/status-access.js` posts it. The link is shown once; a new one ends the old one and its sessions.
 - SSL monitors are not shown: they go down before the certificate expires, while the service still works.
 
@@ -169,6 +169,16 @@ Discord and Slack rules:
 - Positions reach the templates as strings with a decimal point. A template would localize a number ("12,5"), which SVG does not understand.
 - `checks/history.py` is the only source of past uptime: `DailyStat` for finished days, raw results for the days after it.
 - Color never carries a meaning alone: every chart has a legend and tooltips that also work with the keyboard. On the monitor page a table holds the same data.
+
+### 5.11 Users and roles (v0.3)
+- All users see the same monitors, channels and status pages: never filter by `owner`. The owner is the user who added the record. It is set once, an edit keeps it, and it gives no rights.
+- `viewer` sees everything and changes nothing, `editor` manages monitors, channels and status pages, `admin` also manages users. Only `User.can_edit` and `User.can_manage_users` know this; nothing else looks at `role`.
+- A view that changes something has `editor_required` or `admin_required` (`accounts/permissions.py`) as its outermost decorator, every other one `login_required`. Templates hide what the role may not do, which never replaces the check. `tests/test_roles.py` has a table of all addresses and fails when a new one is missing.
+- A refused request gets a 403. HTMX requests that are refused or redirected also get `HX-Refresh`, because the open page is out of date (`HtmxReloadMiddleware`).
+- Administrators add users; there is no sign-up and no invitation by email. A temporary password is shown once, is never logged, and opens only the account page until the user has replaced it.
+- There is always an administrator: nobody can delete, lock or demote themselves, and `accounts/users.py` checks the acting administrator again under a row lock.
+- `owner` is `PROTECT`. Delete a user with `services.delete_user`, which hands over what they have added. A new model with an `owner` belongs into `OWNED_MODELS`.
+- `is_staff` and `is_superuser` follow the role in `User.save()`, so never set a role with `update()`. `User` is not in the Django admin, because these rules would not hold there.
 
 ## 6. Data model
 
@@ -184,7 +194,7 @@ Discord and Slack rules:
 | `StatusPage` + `StatusPageMonitor` | slug, is_public, access_token_hash | v0.2 |
 | `ApiToken` | token_hash, last_used_at | v0.3 |
 
-`AUTH_USER_MODEL = "accounts.User"` (custom user, defined from the first migration). The UI language preference is `User.language` (`en` | `tr`).
+`AUTH_USER_MODEL = "accounts.User"` (custom user, defined from the first migration). The UI language preference is `User.language` (`en` | `tr`). Since v0.3 there are also `User.role` (`admin` | `editor` | `viewer`) and `User.must_change_password`.
 
 ## 7. Tools and commands
 

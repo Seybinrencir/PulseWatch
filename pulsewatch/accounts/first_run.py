@@ -7,7 +7,6 @@ after the start. Only the first step is necessary.
 
 from django.contrib import messages
 from django.contrib.auth import login
-from django.contrib.auth.decorators import login_required
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse
@@ -23,6 +22,7 @@ from pulsewatch.notifications.models import NotificationChannel
 
 from .forms import AdministratorForm
 from .models import User
+from .permissions import editor_required
 
 
 @sensitive_post_parameters()
@@ -50,13 +50,13 @@ def _create_first_user(form: AdministratorForm) -> User | None:
     return None if User.objects.exists() else form.save()
 
 
-@login_required
+@editor_required
 @require_http_methods(["GET", "POST"])
 def first_monitor(request: HttpRequest) -> HttpResponse:
     """Step 2."""
-    if Monitor.objects.filter(owner_id=request.user.pk).exists():
+    if Monitor.objects.exists():
         return redirect("setup_notifications")
-    form = FirstMonitorForm(request.POST or None, owner=request.user)  # type: ignore[arg-type]
+    form = FirstMonitorForm(request.POST or None, user=request.user)  # type: ignore[arg-type]
     if request.method == "POST" and form.is_valid():
         monitor = form.save()
         messages.success(request, _("Monitor “%(name)s” created.") % {"name": monitor.name})
@@ -64,11 +64,11 @@ def first_monitor(request: HttpRequest) -> HttpResponse:
     return render(request, "setup/monitor.html", {"form": form, "step": 2})
 
 
-@login_required
+@editor_required
 @require_safe
 def first_channel(request: HttpRequest) -> HttpResponse:
     """Step 3: leads to the form of the chosen channel."""
-    if NotificationChannel.objects.filter(owner_id=request.user.pk).exists():
+    if NotificationChannel.objects.exists():
         return redirect("home")
     context = {"kinds": NotificationChannel.Kind.choices, "step": 3}
     return render(request, "setup/notifications.html", context)

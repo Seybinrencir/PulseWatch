@@ -16,18 +16,19 @@
     <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-3">
       <div class="flex flex-wrap items-center gap-x-6 gap-y-1">
         <a class="font-bold text-slate-900" href="{% url 'home' %}">PulseWatch</a>
-        {% if user.is_authenticated %}
-          <nav class="flex gap-4 whitespace-nowrap" aria-label="{% translate 'Main' %}">
+        {% if user.is_authenticated and not user.must_change_password %}
+          <nav class="flex flex-wrap gap-x-4 gap-y-1 whitespace-nowrap" aria-label="{% translate 'Main' %}">
             <a class="text-sm font-medium text-slate-600 hover:text-slate-900" href="{% url 'home' %}">{% translate "Dashboard" %}</a>
             <a class="text-sm font-medium text-slate-600 hover:text-slate-900" href="{% url 'notifications:list' %}">{% translate "Notifications" %}</a>
             <a class="text-sm font-medium text-slate-600 hover:text-slate-900" href="{% url 'statuspages:list' %}">{% translate "Status pages" %}</a>
+            {% if user.can_manage_users %}<a class="text-sm font-medium text-slate-600 hover:text-slate-900" href="{% url 'users:list' %}">{% translate "Users" %}</a>{% endif %}
           </nav>
         {% endif %}
       </div>
       <div class="flex items-center gap-4 text-sm">
         {% include "partials/language_switcher.html" %}
         {% if user.is_authenticated %}
-          <span class="text-slate-500">{{ user.get_username }}</span>
+          <a class="text-slate-500 hover:text-slate-900" href="{% url 'account' %}" title="{% translate 'Your account' %}">{{ user.get_username }}</a>
           <form method="post" action="{% url 'logout' %}">
             {% csrf_token %}
             <button type="submit" class="cursor-pointer text-blue-600 hover:underline">{% translate "Log out" %}</button>

@@ -13,6 +13,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
+from pulsewatch.accounts.permissions import editor_required
 from pulsewatch.checks.charts import uptime_bar
 from pulsewatch.checks.history import HISTORY_DAYS, daily_history
 from pulsewatch.incidents.models import Incident
@@ -39,7 +40,8 @@ def status_page(request: HttpRequest, slug: str) -> HttpResponse:
     page = get_object_or_404(StatusPage, slug=slug)
     if not access.may_view(request, page):
         return _ask_for_token(request, page)
-    context = {"status_page": page, "can_edit": page.owner_id == request.user.pk, **_status(page)}
+    can_edit = request.user.is_authenticated and request.user.can_edit
+    context = {"status_page": page, "can_edit": can_edit, **_status(page)}
     # The page polls itself (hx-trigger="every 60s").
     if _is_htmx(request):
         return render(request, "statuspages/partials/status.html", context)
@@ -52,10 +54,7 @@ def _ask_for_token(request: HttpRequest, page: StatusPage) -> HttpResponse:
     if token and access.unlock(request, page, token):
         return redirect(page)
     # Not even the title: the visitor has not shown that they may see the page.
-    response = render(request, "statuspages/locked.html", {"wrong_token": bool(token)}, status=403)
-    if _is_htmx(request):
-        response["HX-Refresh"] = "true"  # an open page that lost its access while polling
-    return response
+    return render(request, "statuspages/locked.html", {"wrong_token": bool(token)}, status=403)
 
 
 def _status(page: StatusPage) -> dict[str, Any]:
@@ -88,16 +87,12 @@ def _overall(states: list[str]) -> str:
     return "up" if Monitor.State.UP in active else "unknown"
 
 
-# --- Management, scoped to the logged-in user ------------------------------------------
-
-
-def _owned(request: HttpRequest, pk: int) -> StatusPage:
-    return get_object_or_404(StatusPage, pk=pk, owner_id=request.user.pk)
+# --- Management ------------------------------------------------------------------------
 
 
 @login_required
 def page_list(request: HttpRequest) -> HttpResponse:
-    pages = StatusPage.objects.filter(owner_id=request.user.pk).annotate(
+    pages = StatusPage.objects.annotate(
         monitor_count=Count("monitors", filter=~Q(monitors__type=Monitor.Type.SSL))
     )
     return render(request, "statuspages/list.html", {"pages": pages.order_by("title")})
@@ -114,11 +109,11 @@ def _render_form(
     return render(request, "statuspages/form.html", context)
 
 
-@login_required
+@editor_required
 @never_cache
 @require_http_methods(["GET", "POST"])
 def page_create(request: HttpRequest) -> HttpResponse:
-    form = StatusPageForm(request.POST or None, owner=request.user)  # type: ignore[arg-type]
+    form = StatusPageForm(request.POST or None, user=request.user)  # type: ignore[arg-type]
     if request.method == "POST" and form.is_valid():
         page = form.save()
         messages.success(request, _("Status page “%(title)s” created.") % {"title": page.title})
@@ -126,12 +121,12 @@ def page_create(request: HttpRequest) -> HttpResponse:
     return _render_form(request, form, None)
 
 
-@login_required
+@editor_required
 @never_cache
 @require_http_methods(["GET", "POST"])
 def page_edit(request: HttpRequest, pk: int) -> HttpResponse:
-    page = _owned(request, pk)
-    form = StatusPageForm(request.POST or None, instance=page, owner=request.user)  # type: ignore[arg-type]
+    page = get_object_or_404(StatusPage, pk=pk)
+    form = StatusPageForm(request.POST or None, instance=page, user=request.user)  # type: ignore[arg-type]
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, _("Status page “%(title)s” saved.") % {"title": page.title})
@@ -139,12 +134,12 @@ def page_edit(request: HttpRequest, pk: int) -> HttpResponse:
     return _render_form(request, form, page)
 
 
-@login_required
+@editor_required
 @never_cache
 @require_POST
 def page_new_link(request: HttpRequest, pk: int) -> HttpResponse:
     """Replace the private link. The old one stops working at once."""
-    page = _owned(request, pk)
+    page = get_object_or_404(StatusPage, pk=pk)
     if page.is_public:
         return redirect("statuspages:edit", pk=page.pk)
     token = access.renew_token(page)
@@ -160,10 +155,10 @@ def _after_save(request: HttpRequest, page: StatusPage, token: str | None) -> Ht
     return render(request, "statuspages/private_link.html", {"status_page": page, "link": link})
 
 
-@login_required
+@editor_required
 @require_http_methods(["GET", "POST"])
 def page_delete(request: HttpRequest, pk: int) -> HttpResponse:
-    page = _owned(request, pk)
+    page = get_object_or_404(StatusPage, pk=pk)
     if request.method == "POST":
         title = page.title
         page.delete()

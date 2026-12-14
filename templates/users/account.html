@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Your account" %} · PulseWatch{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-md space-y-6">
+  <h1 class="text-2xl font-bold">{% translate "Your account" %}</h1>
+
+  {% if user.must_change_password %}
+    <div class="alert alert-info" role="status">{% translate "You have logged in with a temporary password. Choose your own to go on." %}</div>
+  {% else %}
+    <section class="card">
+      <dl class="space-y-4 text-sm">
+        <div><dt class="field-label">{% translate "Username" %}</dt><dd>{{ user.username }}</dd></div>
+        <div>
+          <dt class="field-label">{% translate "Role" %}</dt>
+          <dd>{{ user.get_role_display }}
+            <p class="mt-1 text-xs text-slate-500">{% if user.can_manage_users %}{% translate "You can do everything, including managing users." %}{% elif user.can_edit %}{% translate "You can add, change and delete monitors, channels and status pages." %}{% else %}{% translate "You can see everything, but change nothing." %}{% endif %}</p>
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="card">
+      {% get_current_language as LANGUAGE_CODE %}
+      {% get_available_languages as LANGUAGES %}
+      <form method="post" action="{% url 'set_language' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{% url 'account' %}">
+        <label class="field-label" for="id_language">{% translate "Language" %}</label>
+        <div class="flex gap-2">
+          <select name="language" id="id_language">
+            {% for code, name in LANGUAGES %}<option value="{{ code }}"{% if code == LANGUAGE_CODE %} selected{% endif %}>{{ name }}</option>{% endfor %}
+          </select>
+          <button type="submit" class="btn">{% translate "Save" %}</button>
+        </div>
+      </form>
+    </section>
+  {% endif %}
+
+  <section class="card">
+    <h2 class="text-base font-semibold">{% translate "Change password" %}</h2>
+    <form method="post" class="mt-4 space-y-4" novalidate>
+      {% csrf_token %}
+      {# Not sent. It tells password managers which account to update. #}
+      <input type="text" autocomplete="username" value="{{ user.username }}" hidden>
+      {% for field in form %}{% include "partials/field.html" %}{% endfor %}
+      <button type="submit" class="btn btn-primary">{% translate "Change password" %}</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

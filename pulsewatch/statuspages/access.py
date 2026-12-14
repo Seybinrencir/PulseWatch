@@ -1,4 +1,4 @@
-"""Who may see a private status page: its owner and everyone who has its private link.
+"""Who may see a private status page: every user and everyone who has its private link.
 
 The link ends in "#<token>". Browsers do not send that part, so the token cannot end up in
 an access log, neither ours nor the one of a reverse proxy; static/js/status-access.js
@@ -24,7 +24,7 @@ def renew_token(page: StatusPage) -> str:
 
 
 def may_view(request: HttpRequest, page: StatusPage) -> bool:
-    if page.is_public or page.owner_id == request.user.pk:
+    if page.is_public or request.user.is_authenticated:
         return True
     return _matches(page, request.session.get(_session_key(page), ""))
 

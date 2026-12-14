@@ -6,7 +6,7 @@
 {% block content %}
 <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
   <h1 class="text-2xl font-bold">{% translate "Dashboard" %}</h1>
-  <a class="btn btn-primary" href="{% url 'monitors:create' %}">{% translate "Add monitor" %}</a>
+  {% if user.can_edit %}<a class="btn btn-primary" href="{% url 'monitors:create' %}">{% translate "Add monitor" %}</a>{% endif %}
 </div>
 
 {% include "monitors/partials/dashboard.html" %}

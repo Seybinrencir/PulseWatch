@@ -14,6 +14,7 @@
 - Automatic checks every 30 seconds or more, with incident tracking
 - Charts of the uptime and response time of the last 90 days
 - Status pages for your users, public or behind a private link
+- Accounts for your team: administrators, editors and read-only viewers
 - Notifications by email, signed webhook, **Telegram**, Discord and Slack
 - SSRF-hardened check engine: no accidental requests to cloud metadata or your internal network
 - Encrypted secrets at rest
@@ -176,9 +177,29 @@ A status page shows people without an account which of your services are up, wit
 Add one under **Status pages** in the top bar and choose its monitors. Its address is `/status/` followed by the name you give it. There are two kinds:
 
 - **Public:** everyone who knows the address can see it.
-- **Private:** visitors need the private link. PulseWatch shows it once, when it is created, and stores only a hash of it. **Create a new link** locks out everyone who has the old one.
+- **Private:** visitors need the private link, unless they are logged in to PulseWatch. The link is shown once, when it is created, and only a hash of it is stored. **Create a new link** locks out everyone who has the old one.
 
 SSL certificate monitors cannot be added, because they go down before the certificate expires, while the service still works.
+
+## Users and roles
+
+All users see the same monitors, channels and status pages. Their role decides what they can change:
+
+| | Viewer | Editor | Administrator |
+| --- | :---: | :---: | :---: |
+| See monitors, incidents, channels and status pages | ✓ | ✓ | ✓ |
+| Add, change and delete them, run a check, send a test notification | | ✓ | ✓ |
+| Add, change and delete users | | | ✓ |
+
+Administrators add users under **Users** in the top bar. PulseWatch shows a temporary password once. Pass it on; the new user replaces it at the first login. On the same page you can change a role, lock an account, replace a forgotten password or delete a user. The monitors, channels and status pages of a deleted user stay.
+
+Click your name in the top bar to change your own password.
+
+Administrators cannot delete or lock themselves or change their own role, so one of them is always left. If that one has forgotten the password, set a new one on the command line:
+
+```bash
+docker compose exec web python manage.py changepassword <username>
+```
 
 ## Language
 

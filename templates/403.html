@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Not allowed" %} · PulseWatch{% endblock %}
+
+{% block content %}
+<section class="card mx-auto mt-8 max-w-md">
+  <h1 class="text-xl font-bold">{% translate "Not allowed" %}</h1>
+  <p class="mt-3">{% translate "Your role does not allow this. If you need it, ask an administrator." %}</p>
+  <p class="mt-6"><a class="btn" href="{% url 'home' %}">{% translate "Dashboard" %}</a></p>
+</section>
+{% endblock %}
