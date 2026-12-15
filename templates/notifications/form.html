@@ -4,7 +4,7 @@
 {% block title %}{% if channel %}{% translate "Edit channel" %}{% else %}{% translate "Add channel" %}{% endif %} · PulseWatch{% endblock %}
 
 {% block content %}
-<p class="mb-3 text-sm"><a class="text-blue-600 hover:underline" href="{% url 'notifications:list' %}">← {% translate "Notifications" %}</a></p>
+<p class="mb-3 text-sm"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="{% url 'notifications:list' %}">← {% translate "Notifications" %}</a></p>
 <h1 class="mb-6 text-2xl font-bold">{% if channel %}{% translate "Edit channel" %}{% else %}{% translate "Add channel" %}{% endif %} · {{ form.kind.label }}</h1>
 
 {% if form.kind == "telegram" and not channel %}
@@ -30,7 +30,7 @@
   <div class="alert mb-6 max-w-2xl">
     <p class="font-semibold">{% translate "Setting up Slack" %}</p>
     <ol class="mt-2 list-decimal space-y-1 pl-5">
-      <li>{% translate "Create an app for your workspace at this address:" %} <a class="text-blue-600 hover:underline" href="https://api.slack.com/apps" rel="noreferrer">https://api.slack.com/apps</a></li>
+      <li>{% translate "Create an app for your workspace at this address:" %} <a class="text-blue-600 dark:text-blue-400 hover:underline" href="https://api.slack.com/apps" rel="noreferrer">https://api.slack.com/apps</a></li>
       <li>{% translate "Open “Incoming Webhooks” in the settings of the app and turn it on." %}</li>
       <li>{% translate "Press “Add New Webhook to Workspace”, choose a channel and copy the new webhook URL." %}</li>
       <li>{% translate "Paste the URL below, save, then press “Send test notification”." %}</li>

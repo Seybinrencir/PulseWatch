@@ -4,7 +4,7 @@
 {% block title %}{% if edited_user %}{% translate "Edit user" %}{% else %}{% translate "Add user" %}{% endif %} · PulseWatch{% endblock %}
 
 {% block content %}
-<p class="mb-3 text-sm"><a class="text-blue-600 hover:underline" href="{% url 'users:list' %}">← {% translate "Users" %}</a></p>
+<p class="mb-3 text-sm"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="{% url 'users:list' %}">← {% translate "Users" %}</a></p>
 <h1 class="mb-6 text-2xl font-bold">{% if edited_user %}{% translate "Edit user" %}{% else %}{% translate "Add user" %}{% endif %}</h1>
 
 <form method="post" class="card max-w-2xl space-y-8" novalidate>
@@ -20,7 +20,7 @@
   </div>
 
   {% if not edited_user %}
-    <p class="text-sm text-slate-500">{% translate "Next you get a temporary password to pass on. The user chooses their own at the first login." %}</p>
+    <p class="text-sm text-slate-500 dark:text-slate-400">{% translate "Next you get a temporary password to pass on. The user chooses their own at the first login." %}</p>
   {% endif %}
 
   <div class="flex flex-wrap gap-2">
@@ -32,7 +32,7 @@
 {% if edited_user and not is_self %}
   <section class="card mt-6 max-w-2xl">
     <h2 class="text-base font-semibold">{% translate "Forgotten password" %}</h2>
-    <p class="mt-1 text-sm text-slate-500">{% translate "A temporary password replaces the current one and ends all open sessions of the user. They choose their own at the next login." %}</p>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{% translate "A temporary password replaces the current one and ends all open sessions of the user. They choose their own at the next login." %}</p>
     <form method="post" action="{% url 'users:password' edited_user.pk %}" class="mt-4">
       {% csrf_token %}
       <button type="submit" class="btn">{% translate "Create a temporary password" %}</button>

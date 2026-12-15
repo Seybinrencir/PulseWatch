@@ -4,7 +4,7 @@
 {% block title %}{% if window %}{% translate "Edit maintenance window" %}{% else %}{% translate "Add maintenance window" %}{% endif %} · PulseWatch{% endblock %}
 
 {% block content %}
-<p class="mb-3 text-sm"><a class="text-blue-600 hover:underline" href="{% url 'monitors:maintenance_list' %}">← {% translate "Maintenance windows" %}</a></p>
+<p class="mb-3 text-sm"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="{% url 'monitors:maintenance_list' %}">← {% translate "Maintenance windows" %}</a></p>
 <h1 class="mb-6 text-2xl font-bold">{% if window %}{% translate "Edit maintenance window" %}{% else %}{% translate "Add maintenance window" %}{% endif %}</h1>
 
 <form method="post" class="card max-w-2xl space-y-8" novalidate data-maintenance-form>
@@ -28,7 +28,7 @@
       </div>
     </div>
     {% get_current_timezone as TIME_ZONE %}
-    <p class="text-xs text-slate-500">{% blocktranslate %}Times are in the {{ TIME_ZONE }} time zone.{% endblocktranslate %}</p>
+    <p class="text-xs text-slate-500 dark:text-slate-400">{% blocktranslate %}Times are in the {{ TIME_ZONE }} time zone.{% endblocktranslate %}</p>
   </div>
 
   {% translate "No monitors yet." as no_monitors %}

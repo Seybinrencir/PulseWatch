@@ -9,10 +9,10 @@
   {% if user.can_edit %}<a class="btn btn-primary" href="{% url 'monitors:maintenance_create' %}">{% translate "Add maintenance window" %}</a>{% endif %}
 </div>
 {% get_current_timezone as TIME_ZONE %}
-<p class="mb-6 max-w-3xl text-sm text-slate-500">{% blocktranslate %}During a maintenance window its monitors are not checked: they cannot go down and send no notifications, and the time does not count against their uptime. Times are in the {{ TIME_ZONE }} time zone.{% endblocktranslate %}</p>
+<p class="mb-6 max-w-3xl text-sm text-slate-500 dark:text-slate-400">{% blocktranslate %}During a maintenance window its monitors are not checked: they cannot go down and send no notifications, and the time does not count against their uptime. Times are in the {{ TIME_ZONE }} time zone.{% endblocktranslate %}</p>
 
 {% if rows %}
-  <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-xs">
+  <div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
     <table class="data-table">
       <thead>
         <tr>
@@ -26,17 +26,17 @@
       <tbody>
         {% for window, period in rows %}
           <tr>
-            <td class="font-semibold text-slate-900">{{ window.title }}</td>
+            <td class="font-semibold text-slate-900 dark:text-slate-100">{{ window.title }}</td>
             <td>{{ window.schedule }}</td>
             <td>
               {% if period is None %}
                 <span class="badge">{% translate "Over" %}</span>
               {% elif period.starts_at <= now %}
                 <span class="badge badge-maintenance">{% translate "Ongoing" %}</span>
-                <div class="mt-1 text-xs text-slate-500">{% blocktranslate with end=period.ends_at|date:"SHORT_DATETIME_FORMAT" %}until {{ end }}{% endblocktranslate %}</div>
+                <div class="mt-1 text-xs text-slate-500 dark:text-slate-400">{% blocktranslate with end=period.ends_at|date:"SHORT_DATETIME_FORMAT" %}until {{ end }}{% endblocktranslate %}</div>
               {% else %}
                 <span class="badge">{% translate "Planned" %}</span>
-                {% if window.repeat == "weekly" %}<div class="mt-1 text-xs text-slate-500">{% blocktranslate with start=period.starts_at|date:"SHORT_DATETIME_FORMAT" %}next on {{ start }}{% endblocktranslate %}</div>{% endif %}
+                {% if window.repeat == "weekly" %}<div class="mt-1 text-xs text-slate-500 dark:text-slate-400">{% blocktranslate with start=period.starts_at|date:"SHORT_DATETIME_FORMAT" %}next on {{ start }}{% endblocktranslate %}</div>{% endif %}
               {% endif %}
             </td>
             <td>{{ window.monitor_count }}</td>
@@ -56,7 +56,7 @@
 {% else %}
   <div class="card text-center">
     <p class="font-medium">{% translate "No maintenance windows yet." %}</p>
-    <p class="mt-1 text-sm text-slate-500">{% translate "Plan work on your services ahead, so that it is not reported as an outage." %}</p>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{% translate "Plan work on your services ahead, so that it is not reported as an outage." %}</p>
   </div>
 {% endif %}
 {% endblock %}

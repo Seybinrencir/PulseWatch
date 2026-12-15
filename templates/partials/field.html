@@ -1,15 +1,15 @@
 {% if field.field.widget.input_type == "checkbox" %}
 <div class="flex flex-wrap items-center gap-2{% if field.errors %} has-error{% endif %}">
   {{ field }}
-  <label class="text-sm text-slate-700" for="{{ field.id_for_label }}">{{ field.label }}</label>
-  {% if field.help_text %}<p class="w-full text-xs text-slate-500" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
-  {% for error in field.errors %}<p class="w-full text-xs text-red-700" id="{{ field.auto_id }}_error">{{ error }}</p>{% endfor %}
+  <label class="text-sm text-slate-700 dark:text-slate-300" for="{{ field.id_for_label }}">{{ field.label }}</label>
+  {% if field.help_text %}<p class="w-full text-xs text-slate-500 dark:text-slate-400" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+  {% for error in field.errors %}<p class="w-full text-xs text-red-700 dark:text-red-400" id="{{ field.auto_id }}_error">{{ error }}</p>{% endfor %}
 </div>
 {% else %}
 <div class="{% if field.errors %}has-error{% endif %}">
   <label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-  {% if prefix %}<div class="flex flex-wrap items-center gap-x-1.5 gap-y-1"><span class="text-sm break-all text-slate-500">{{ prefix }}</span><div class="min-w-40 flex-1">{{ field }}</div></div>{% else %}{{ field }}{% endif %}
-  {% if field.help_text %}<p class="mt-1 text-xs text-slate-500" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
-  {% for error in field.errors %}<p class="mt-1 text-xs text-red-700" id="{{ field.auto_id }}_error">{{ error }}</p>{% endfor %}
+  {% if prefix %}<div class="flex flex-wrap items-center gap-x-1.5 gap-y-1"><span class="text-sm break-all text-slate-500 dark:text-slate-400">{{ prefix }}</span><div class="min-w-40 flex-1">{{ field }}</div></div>{% else %}{{ field }}{% endif %}
+  {% if field.help_text %}<p class="mt-1 text-xs text-slate-500 dark:text-slate-400" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+  {% for error in field.errors %}<p class="mt-1 text-xs text-red-700 dark:text-red-400" id="{{ field.auto_id }}_error">{{ error }}</p>{% endfor %}
 </div>
 {% endif %}

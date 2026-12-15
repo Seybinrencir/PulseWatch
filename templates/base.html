@@ -1,6 +1,6 @@
 {% load i18n static %}<!DOCTYPE html>
 {% get_current_language as LANGUAGE_CODE %}
-<html lang="{{ LANGUAGE_CODE }}" class="h-full">
+<html lang="{{ LANGUAGE_CODE }}" class="h-full"{% if THEME %} data-theme="{{ THEME }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,35 +9,39 @@
   <title>{% block title %}PulseWatch{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   <script src="{% static 'vendor/htmx-2.0.11.min.js' %}" defer></script>
+  <script src="{% static 'js/theme.js' %}" defer></script>
 </head>
-<body class="flex min-h-full flex-col bg-slate-50 font-sans text-slate-900 antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+<body class="flex min-h-full flex-col bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
   {% block header %}
-  <header class="border-b border-slate-200 bg-white">
+  {% with ns=request.resolver_match.namespace url_name=request.resolver_match.url_name %}
+  <header class="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
     <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-3">
       <div class="flex flex-wrap items-center gap-x-6 gap-y-1">
-        <a class="font-bold text-slate-900" href="{% url 'home' %}">PulseWatch</a>
+        <a class="flex items-center gap-2 font-bold text-slate-900 dark:text-slate-100" href="{% url 'home' %}"><span class="size-2.5 rounded-full bg-green-500" aria-hidden="true"></span>PulseWatch</a>
         {% if user.is_authenticated and not user.must_change_password %}
-          <nav class="flex flex-wrap gap-x-4 gap-y-1 whitespace-nowrap" aria-label="{% translate 'Main' %}">
-            <a class="text-sm font-medium text-slate-600 hover:text-slate-900" href="{% url 'home' %}">{% translate "Dashboard" %}</a>
-            <a class="text-sm font-medium text-slate-600 hover:text-slate-900" href="{% url 'notifications:list' %}">{% translate "Notifications" %}</a>
-            <a class="text-sm font-medium text-slate-600 hover:text-slate-900" href="{% url 'statuspages:list' %}">{% translate "Status pages" %}</a>
-            <a class="text-sm font-medium text-slate-600 hover:text-slate-900" href="{% url 'monitors:maintenance_list' %}">{% translate "Maintenance" %}</a>
-            {% if user.can_manage_users %}<a class="text-sm font-medium text-slate-600 hover:text-slate-900" href="{% url 'users:list' %}">{% translate "Users" %}</a>{% endif %}
+          <nav class="flex flex-wrap gap-x-1 gap-y-1 whitespace-nowrap" aria-label="{% translate 'Main' %}">
+            <a class="nav-link" href="{% url 'home' %}"{% if url_name == "home" or ns == "monitors" and "maintenance" not in url_name %} aria-current="page"{% endif %}>{% translate "Dashboard" %}</a>
+            <a class="nav-link" href="{% url 'notifications:list' %}"{% if ns == "notifications" %} aria-current="page"{% endif %}>{% translate "Notifications" %}</a>
+            <a class="nav-link" href="{% url 'statuspages:list' %}"{% if ns == "statuspages" %} aria-current="page"{% endif %}>{% translate "Status pages" %}</a>
+            <a class="nav-link" href="{% url 'monitors:maintenance_list' %}"{% if ns == "monitors" and "maintenance" in url_name %} aria-current="page"{% endif %}>{% translate "Maintenance" %}</a>
+            {% if user.can_manage_users %}<a class="nav-link" href="{% url 'users:list' %}"{% if ns == "users" %} aria-current="page"{% endif %}>{% translate "Users" %}</a>{% endif %}
           </nav>
         {% endif %}
       </div>
       <div class="flex items-center gap-4 text-sm">
+        {% include "partials/theme_toggle.html" %}
         {% include "partials/language_switcher.html" %}
         {% if user.is_authenticated %}
-          <a class="text-slate-500 hover:text-slate-900" href="{% url 'account' %}" title="{% translate 'Your account' %}">{{ user.get_username }}</a>
+          <a class="text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white" href="{% url 'account' %}" title="{% translate 'Your account' %}">{{ user.get_username }}</a>
           <form method="post" action="{% url 'logout' %}">
             {% csrf_token %}
-            <button type="submit" class="cursor-pointer text-blue-600 hover:underline">{% translate "Log out" %}</button>
+            <button type="submit" class="cursor-pointer text-blue-600 hover:underline dark:text-blue-400">{% translate "Log out" %}</button>
           </form>
         {% endif %}
       </div>
     </div>
   </header>
+  {% endwith %}
   {% endblock %}
 
   <main class="mx-auto w-full max-w-5xl flex-1 px-6 py-8">
@@ -51,7 +55,7 @@
     {% block content %}{% endblock %}
   </main>
 
-  <footer class="py-8 text-center text-xs text-slate-500">{% block footer %}PulseWatch {{ PULSEWATCH_VERSION }}{% endblock %}</footer>
+  <footer class="py-8 text-center text-xs text-slate-500 dark:text-slate-400">{% block footer %}PulseWatch {{ PULSEWATCH_VERSION }}{% endblock %}</footer>
   {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -4,7 +4,7 @@
 {% block title %}{% translate "Import monitors" %} · PulseWatch{% endblock %}
 
 {% block content %}
-<p class="mb-3 text-sm"><a class="text-blue-600 hover:underline" href="{% url 'home' %}">← {% translate "Dashboard" %}</a></p>
+<p class="mb-3 text-sm"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="{% url 'home' %}">← {% translate "Dashboard" %}</a></p>
 <h1 class="mb-6 text-2xl font-bold">{% translate "Import monitors" %}</h1>
 
 {% if plan %}
@@ -17,7 +17,7 @@
       </div>
     {% endif %}
     {% if plan.entries %}
-      <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-xs">
+      <div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
         <table class="data-table">
           <thead>
             <tr>
@@ -32,8 +32,8 @@
                 <td class="font-semibold break-words">{{ entry.name }}</td>
                 <td>{% if entry.action == "add" %}<span class="badge badge-up">{% translate "New" %}</span>{% elif entry.action == "change" %}<span class="badge badge-paused">{% translate "Changed" %}</span>{% elif entry.action == "keep" %}<span class="badge">{% translate "Unchanged" %}</span>{% else %}<span class="badge badge-down">{% translate "Error" %}</span>{% endif %}</td>
                 <td>
-                  {% for error in entry.errors %}<p class="text-red-700">{{ error }}</p>{% endfor %}
-                  {% if entry.changes %}<p class="font-mono text-xs text-slate-600">{{ entry.changes|join:", " }}</p>{% endif %}
+                  {% for error in entry.errors %}<p class="text-red-700 dark:text-red-400">{{ error }}</p>{% endfor %}
+                  {% if entry.changes %}<p class="font-mono text-xs text-slate-600 dark:text-slate-300">{{ entry.changes|join:", " }}</p>{% endif %}
                 </td>
               </tr>
             {% endfor %}
@@ -50,7 +50,7 @@
           <a class="btn" href="{% url 'home' %}">{% translate "Cancel" %}</a>
         </form>
       {% else %}
-        <p class="mt-4 text-sm text-slate-600">{% translate "The monitors have these settings already. There is nothing to save." %}</p>
+        <p class="mt-4 text-sm text-slate-600 dark:text-slate-300">{% translate "The monitors have these settings already. There is nothing to save." %}</p>
       {% endif %}
     {% endif %}
   </section>
@@ -58,8 +58,8 @@
 
 <section class="card max-w-2xl">
   {% if plan %}<h2 class="mb-3 text-base font-semibold">{% translate "Another file" %}</h2>{% endif %}
-  <p class="text-sm text-slate-600">{% translate "Choose a YAML file like the one that “Export” on the dashboard creates. You see what it changes before anything is saved." %}</p>
-  <ul class="mt-2 list-disc space-y-1 ps-5 text-sm text-slate-600">
+  <p class="text-sm text-slate-600 dark:text-slate-300">{% translate "Choose a YAML file like the one that “Export” on the dashboard creates. You see what it changes before anything is saved." %}</p>
+  <ul class="mt-2 list-disc space-y-1 ps-5 text-sm text-slate-600 dark:text-slate-300">
     <li>{% translate "Monitors with the name of an existing one change it. The others are added." %}</li>
     <li>{% translate "Settings that the file leaves out keep their current value. No monitor is deleted." %}</li>
   </ul>

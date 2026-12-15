@@ -3,7 +3,7 @@
 
 {% block step %}
 <h1 class="mt-1 text-2xl font-bold">{% translate "Get notified" %}</h1>
-<p class="mt-2 text-sm text-slate-500">{% translate "Where should PulseWatch send a message when a monitor goes down or recovers?" %}</p>
+<p class="mt-2 text-sm text-slate-500 dark:text-slate-400">{% translate "Where should PulseWatch send a message when a monitor goes down or recovers?" %}</p>
 <ul class="mt-6 space-y-2">
   {% for kind, label in kinds %}
     <li><a class="btn w-full justify-start" href="{% url 'notifications:create' kind %}">{{ label }}</a></li>

@@ -1,17 +1,17 @@
 {% load i18n %}
 <tr id="monitor-{{ monitor.pk }}">
   <td class="max-w-md">
-    <a class="font-semibold text-slate-900 hover:text-blue-600" href="{% url 'monitors:detail' monitor.pk %}">{{ monitor.name }}</a>
-    <div class="truncate text-xs text-slate-500">{{ monitor.get_type_display }} · {{ monitor.target }}{% if monitor.cert_expires_at %} · {% if monitor.cert_days_left < 0 %}{% translate "expired" %}{% else %}{% blocktranslate count counter=monitor.cert_days_left %}expires in {{ counter }} day{% plural %}expires in {{ counter }} days{% endblocktranslate %}{% endif %}{% endif %}</div>
+    <a class="font-semibold text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400" href="{% url 'monitors:detail' monitor.pk %}">{{ monitor.name }}</a>
+    <div class="truncate text-xs text-slate-500 dark:text-slate-400">{{ monitor.get_type_display }} · {{ monitor.target }}{% if monitor.cert_expires_at %} · {% if monitor.cert_days_left < 0 %}{% translate "expired" %}{% else %}{% blocktranslate count counter=monitor.cert_days_left %}expires in {{ counter }} day{% plural %}expires in {{ counter }} days{% endblocktranslate %}{% endif %}{% endif %}</div>
   </td>
   <td>{% include "monitors/partials/state_badge.html" %}</td>
   <td>
     {% include "monitors/partials/result_badge.html" with result=monitor.last_result %}
     {% if monitor.last_result %}
-      <div class="mt-1 text-xs text-slate-500">{% include "monitors/partials/time.html" with value=monitor.last_result.checked_at %}</div>
+      <div class="mt-1 text-xs text-slate-500 dark:text-slate-400">{% include "monitors/partials/time.html" with value=monitor.last_result.checked_at %}</div>
     {% endif %}
   </td>
-  <td class="whitespace-nowrap">{% if monitor.last_result.response_ms is not None %}{{ monitor.last_result.response_ms }} ms{% else %}<span class="text-slate-400">—</span>{% endif %}</td>
+  <td class="whitespace-nowrap">{% if monitor.last_result.response_ms is not None %}{{ monitor.last_result.response_ms }} ms{% else %}<span class="text-slate-400 dark:text-slate-500">—</span>{% endif %}</td>
   <td class="whitespace-nowrap">{% blocktranslate with seconds=monitor.interval_s %}{{ seconds }} s{% endblocktranslate %}</td>
   {% if user.can_edit %}
     <td class="text-right whitespace-nowrap">
