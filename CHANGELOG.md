@@ -14,6 +14,12 @@ All notable changes to this project are documented here. The format follows
   forgotten password or delete them. New users get a temporary password and choose their own
   at the first login.
 - An account page with your role, language and password. Click your name in the top bar.
+- A REST API at `/api/v1/` for monitors, check results, incidents and notification channels.
+  Programs use API tokens, which you create on your account page. A token acts with your role,
+  so a viewer's token can only read.
+- Export all monitors as a YAML file and import such a file, on the dashboard or through the API.
+  An import shows what it changes before it saves anything, and never deletes a monitor.
+- Prometheus metrics at `/metrics`, with an API token.
 
 ### Changed
 
