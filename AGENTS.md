@@ -27,7 +27,7 @@ PulseWatch is a **self-hosted** uptime monitor. It checks websites, APIs and TCP
 | User model | One installation is one shared workspace with the roles viewer, editor and admin (see 5.11). No teams, no rights per monitor |
 | Frontend | Django Templates + HTMX + Tailwind (standalone CLI). No Node.js, no React |
 | API | JSON from plain Django views (no DRF) under `/api/v1/`, API tokens instead of sessions (see 5.12) |
-| Monitoring scope | v0.1: HTTP(S) + keyword. v0.2: TCP + SSL expiry. Later: DNS. No ICMP ping |
+| Monitoring scope | v0.1: HTTP(S) + keyword. v0.2: TCP + SSL expiry. v1.0: DNS records. No ICMP ping |
 | Notification channels | v0.1: email, generic webhook, **Telegram**. v0.2: Discord, Slack |
 | Installation | Docker Compose + GHCR image (amd64 + arm64) |
 | Scheduler | Dispatcher pattern (see 5.2) |
@@ -41,13 +41,13 @@ pulsewatch/
 ├── config/              settings/{base,dev,prod}.py, celery.py, urls.py
 ├── pulsewatch/
 │   ├── accounts/        users, roles (permissions.py), login, own account (incl. language)
-│   ├── monitors/        Monitor model, forms, HTMX views
+│   ├── monitors/        Monitor and MaintenanceWindow models, forms, HTMX views, maintenance.py
 │   ├── checks/          dispatcher, run_check task, CheckResult, retention
-│   ├── engine/          pure Python: http.py, tcp.py, ssl.py, netguard.py
+│   ├── engine/          pure Python: http.py, tcp.py, ssl.py, dns.py, netguard.py
 │   ├── incidents/       state machine, Incident
 │   ├── notifications/   channels (email.py, webhook.py, telegram.py ...), outbox
 │   ├── statuspages/     public / token-protected status pages
-│   ├── api/             REST API (/api/v1/) and /metrics, both with API tokens
+│   ├── api/             REST API (/api/v1/), openapi.yaml and /metrics, all with API tokens
 │   └── core/            /healthz, encryption helpers, shared code
 ├── locale/              tr/LC_MESSAGES/django.po
 ├── templates/  static/
@@ -72,7 +72,7 @@ Ask the user before adding a new app or top-level folder.
 
 ### 5.2 Scheduling (dispatcher)
 - **No** per-monitor Celery Beat task. One periodic task, `dispatch_due_checks`, every 5 seconds.
-- Selection in one transaction: `is_active AND next_check_at <= now()`, `ORDER BY next_check_at LIMIT 200`, `FOR UPDATE SKIP LOCKED`.
+- Selection in one transaction: `is_active AND next_check_at <= now()`, `ORDER BY next_check_at LIMIT 200`, `FOR UPDATE SKIP LOCKED`. Monitors in a maintenance window are left out (5.13).
 - For each selected monitor, write `next_check_at = now() + interval` and enqueue `run_check` via `transaction.on_commit`.
 - `Monitor.next_check_at` is the single source of truth.
 - A new monitor's first `next_check_at` is randomized within its interval.
@@ -80,7 +80,7 @@ Ask the user before adding a new app or top-level folder.
 - Tasks are idempotent and use `acks_late`.
 
 ### 5.3 netguard (SSRF protection)
-Every check **and** every outbound notification request (webhook, Telegram, Discord, Slack) goes through `engine/netguard.py`: HTTP requests through `guarded_request`, TCP and SSL checks through `guarded_connect` (steps 2–4 below, then the bare socket). Direct calls such as `httpx.get(...)` or `socket.create_connection(...)` are forbidden.
+Every check **and** every outbound notification request (webhook, Telegram, Discord, Slack) goes through `engine/netguard.py`: HTTP requests through `guarded_request`, TCP and SSL checks through `guarded_connect` (steps 2–4 below, then the bare socket). A DNS check asks a server that the user entered only after `guarded_nameserver` has accepted it: an IP address (no host name, no DoH URL) that passes step 3. The system's own DNS servers are used without that check. Direct calls such as `httpx.get(...)` or `socket.create_connection(...)` are forbidden.
 
 1. Only `http` and `https` schemes.
 2. Resolve the host and collect all A and AAAA records.
@@ -88,7 +88,7 @@ Every check **and** every outbound notification request (webhook, Telegram, Disc
 4. Connect to the validated IP; send the Host header and TLS SNI with the original hostname (DNS rebinding protection, custom httpx transport).
 5. Follow redirects manually, at most 5; every hop repeats steps 1–4.
 6. Stream the response body, read at most 1 MB; total time is bounded by the timeout.
-7. Classify the result with `error_type`: `timeout`, `dns`, `tls`, `refused`, `status`, `keyword`, `blocked`, `cert_expiring`.
+7. Classify the result with `error_type`: `timeout`, `dns`, `tls`, `refused`, `status`, `keyword`, `blocked`, `cert_expiring`, `dns_mismatch` (records found, but not the expected one).
 
 | Target | Default | Setting |
 | --- | --- | --- |
@@ -102,6 +102,7 @@ Every check **and** every outbound notification request (webhook, Telegram, Disc
 - DOWN → UP: close the incident, queue an "up" notification with the outage duration.
 - UNKNOWN → UP (first success): no notification.
 - Any → PAUSED: no checks, any open incident is closed.
+- A result that was checked during a maintenance window changes nothing (5.13).
 - Evaluation locks the monitor row with `select_for_update`. A partial unique index (`resolved_at IS NULL`) enforces one open incident per monitor.
 
 ### 5.5 Notifications (outbox)
@@ -161,7 +162,7 @@ Discord and Slack rules:
 - Logs, exceptions, admin-only debug output and code comments stay English only.
 
 ### 5.9 Status pages (v0.2)
-- Visitors see names, states, uptime and incident times of the chosen monitors. Never a URL, host, `error_type`, `error_detail` or the owner.
+- Visitors see names, states, uptime and incident times of the chosen monitors, and the maintenance windows of these monitors that run now or start within 7 days: title, times and the names of the affected monitors that are on the same page, never others. Never a URL, host, `error_type`, `error_detail` or the owner.
 - A private page is open to every logged-in user and to sessions that hold the current token hash. Everyone else gets a 403 that does not even contain the title.
 - The private link is `/status/<slug>/#<token>`. Browsers do not send the part after `#`, so the token stays out of access logs; `static/js/status-access.js` posts it. The link is shown once; a new one ends the old one and its sessions.
 - SSL monitors are not shown: they go down before the certificate expires, while the service still works.
@@ -189,12 +190,22 @@ Discord and Slack rules:
 - No answer contains the values of custom headers or the `config` of a channel. JSON keys, error codes and YAML keys are English; `detail` and field messages are in the user's language.
 - `monitors/transfer.py` writes YAML with `safe_dump` and reads it with `safe_load` only, at most 1 MB and 500 monitors. An import matches monitors by name, shows what it changes, saves all entries or none and never deletes a monitor. Channels are named in the file, never exported.
 - Metric labels carry the ID, name and type of a monitor, never its URL or host. Metric names and help texts are English.
+- `api/openapi.yaml` (OpenAPI 3.1, served as `/api/v1/openapi.json`) describes every address, answer and error. The API tests check every answer against it with closed objects (`tests/openapi.py`), and `tests/test_openapi.py` fails when an address of `api/urls.py` is missing there. Change the document in the same commit as the code.
+- Version 1 is stable since v1.0 and only grows: new addresses, keys in answers, optional settings and codes. Never remove or rename a key, or change its type or meaning, under `/api/v1/`; that needs a new path, `/api/v2/`, next to it. Clients are told to ignore unknown keys.
+- Times in answers are ISO 8601 in UTC (`serializers.iso`). Unknown addresses under `/api/` and server errors answer with the JSON error too (`handler404` and `handler500` in `config/urls.py`).
+
+### 5.13 Maintenance windows (v1.0)
+- A `MaintenanceWindow` (monitors app) happens `once`, from `starts_at` to `ends_at`, or `weekly` on `weekdays` from `start_time` to `end_time` in `TIME_ZONE`; an end time before the start time is on the next day. The fields of the other kind are kept but not used. The end is not part of a window.
+- `monitors/maintenance.py` is the only place that decides whether a monitor is in maintenance. Its functions take the time as an argument, so tests need no time_machine.
+- During a window the dispatcher leaves its monitors out (they stay due and are checked right after it), and `evaluate` changes nothing for a result that was checked during it: no state, no counters, no incident, no notification. "Check now" still stores its result. An open incident stays open. Uptime needs no special case, because no checks run.
+- The dashboard, the monitor page, status pages (5.9), the API (`in_maintenance`, `/api/v1/maintenance-windows/`) and `/metrics` (`pulsewatch_monitor_maintenance`) show it. Windows are not part of the YAML files.
+- `owner` is `PROTECT` and the model is in `OWNED_MODELS`.
 
 ## 6. Data model
 
 | Table | Key points | Version |
 | --- | --- | --- |
-| `Monitor` | owner, type (http/keyword/tcp/ssl), interval_s ≥ 30, thresholds, counters, state (unknown/up/down/paused), next_check_at. Index `(is_active, next_check_at)`. Encrypted headers. SSL (v0.2): cert_expiry_days, cert_expires_at (null when the last check saw no trusted certificate) | v0.1 |
+| `Monitor` | owner, type (http/keyword/tcp/ssl/dns), interval_s ≥ 30, thresholds, counters, state (unknown/up/down/paused), next_check_at. Index `(is_active, next_check_at)`. Encrypted headers. SSL (v0.2): cert_expiry_days, cert_expires_at (null when the last check saw no trusted certificate). DNS (v1.0): the name in `host`, record_type (A/AAAA/CNAME/MX/NS/TXT), dns_server (an IP address; empty for the system's servers), expected_answer (empty for any) | v0.1 |
 | `CheckResult` | BigAutoField; ok, status_code, response_ms, error_type, error_detail (truncated). Index `(monitor, checked_at DESC)` | v0.1 |
 | `DailyStat` | total, ok_count, avg_ms, p95_ms. Unique `(monitor, day)` | v0.1 |
 | `Incident` | started_at, resolved_at, cause, first/last_failure. Partial unique index | v0.1 |
@@ -203,6 +214,7 @@ Discord and Slack rules:
 | `NotificationDelivery` | outbox: event, status, attempts, next_attempt_at, last_error | v0.1 |
 | `StatusPage` + `StatusPageMonitor` | slug, is_public, access_token_hash | v0.2 |
 | `ApiToken` | user (CASCADE), name, token_hash (SHA-256, unique), created_at, last_used_at (written at most once a minute) | v0.3 |
+| `MaintenanceWindow` | owner (PROTECT), title, monitors (M2M), repeat (once/weekly), starts_at, ends_at, weekdays (`"mon,thu"`), start_time, end_time | v1.0 |
 
 `AUTH_USER_MODEL = "accounts.User"` (custom user, defined from the first migration). The UI language preference is `User.language` (`en` | `tr`). Since v0.3 there are also `User.role` (`admin` | `editor` | `viewer`) and `User.must_change_password`.
 
@@ -239,11 +251,11 @@ Run ruff, mypy and pytest before calling a task finished; if any is red, it is n
 
 | Layer | Tools | Covers |
 | --- | --- | --- |
-| Engine unit | pytest + respx | status, keyword, timeout classification; netguard IP rules (table-driven) |
+| Engine unit | pytest + respx | status, keyword, timeout classification; DNS answers and failures with a fake resolver; netguard IP rules (table-driven) |
 | Models and services | pytest-django + factory_boy + time-machine | incident transitions, thresholds, retention task |
 | Notifications | pytest + respx | email/webhook/Telegram payloads, HMAC signature, Telegram 429/4xx handling, token never in `last_error`, message rendered in `en` and `tr` |
 | i18n | pytest-django | language switcher, user preference wins over `Accept-Language`, no missing `tr` entries |
-| API | pytest-django | every address and role in `tests/test_roles.py`; no secret in any answer; YAML export imports without changes |
+| API | pytest-django + jsonschema | every address and role in `tests/test_roles.py`; every answer fits `openapi.yaml`; no secret in any answer; YAML export imports without changes |
 | Integration | real PostgreSQL + Redis in CI | dispatcher and `SKIP LOCKED`; end to end: monitor → check → incident → notification |
 | Security | bandit, pip-audit, Trivy, CodeQL | code, dependencies, image |
 
@@ -280,6 +292,6 @@ ICMP ping, React/Node.js, per-monitor Beat tasks, table partitioning, multi-user
 | 4 — v0.1.0 | 7–8 | Email + webhook + **Telegram** notifications, retention, GHCR image, docs (incl. Telegram setup), SECURITY.md, full Turkish translation | A site going down sends a Telegram message; a newcomer installs it from the README in 5 minutes |
 | v0.2 | 9–12 | TCP, SSL expiry, Discord/Slack, status pages, first-run wizard, charts | — |
 | v0.3 | 13–16 | Multi-user + roles, REST API + tokens, YAML import/export, `/metrics` | — |
-| v1.0 | later | Maintenance windows, DNS monitoring, stable API | — |
+| v1.0 | later | Maintenance windows, DNS monitoring, stable API | Planned work opens no incident and sends no notification; DNS records are checked; `openapi.yaml` describes the API and every answer of the tests fits it |
 
-**Current phase: v1.0.** (Phase 1 done 2026-12-11, phase 2 done 2026-12-11, phase 3 done 2026-12-11, phase 4 done 2026-12-12 with the v0.1.0 release, v0.2 done 2026-12-14 with the v0.2.0 release, v0.3 done 2026-12-15 with the v0.3.0 release.) Update this line when a phase meets its "done when" criterion.
+**Current phase: none planned after v1.0.** The next work is a rework of the frontend; add its phase here before starting it. (Phase 1 done 2026-12-11, phase 2 done 2026-12-11, phase 3 done 2026-12-11, phase 4 done 2026-12-12 with the v0.1.0 release, v0.2 done 2026-12-14 with the v0.2.0 release, v0.3 done 2026-12-15 with the v0.3.0 release, v1.0 done 2026-12-15 with the v1.0.0 release.) Update this line when a phase meets its "done when" criterion.

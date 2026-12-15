@@ -6,6 +6,31 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-15
+
+### Added
+
+- DNS monitors: a check looks up an A, AAAA, CNAME, MX, NS or TXT record through the DNS
+  servers of the system, or through a server whose IP address you enter. With an expected
+  answer, it also fails when none of the records is that value (cause "Unexpected DNS
+  answer", `dns_mismatch`). In webhook messages, `host` is the name they look up, and `url`
+  and `port` are `null`.
+- Maintenance windows under **Maintenance** in the top bar, once or every week. Their
+  monitors are not checked meanwhile, so planned work opens no incident, sends no
+  notification and does not lower the uptime. The dashboard and the monitor pages show the
+  maintenance, and status pages announce it up to 7 days ahead.
+- `/api/v1/maintenance-windows/` to manage maintenance windows, and `in_maintenance` in the
+  monitors of the API.
+- A description of the API in OpenAPI 3.1, `pulsewatch/api/openapi.yaml`, also served at
+  `/api/v1/openapi.json`. Version 1 of the API is stable from now on: it only gets new
+  addresses, keys and codes. Every answer of the test suite is checked against it.
+- The metric `pulsewatch_monitor_maintenance`.
+
+### Changed
+
+- Addresses under `/api/` that do not exist, and errors of the server there, answer with a
+  JSON error (`not_found`, `server_error`) instead of an HTML page.
+
 ## [0.3.0] - 2026-12-15
 
 ### Added
