@@ -3,15 +3,17 @@
 [![CI](https://github.com/Seybinrencir/pulsewatch/actions/workflows/ci.yml/badge.svg)](https://github.com/Seybinrencir/pulsewatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Self-hosted uptime monitoring.** PulseWatch checks your websites, APIs, TCP services and SSL certificates at regular intervals and notifies you by email, webhook, Telegram, Discord or Slack when something goes down. It runs on your own server with a single `docker compose up -d`, and your data never leaves it.
+**Self-hosted uptime monitoring.** PulseWatch checks your websites, APIs, TCP services, SSL certificates and DNS records at regular intervals and notifies you by email, webhook, Telegram, Discord or Slack when something goes down. It runs on your own server with a single `docker compose up -d`, and your data never leaves it.
 
-> **Status:** v0.3. Monitoring, notifications, status pages, user roles and the API work; expect changes before v1.0. See the [roadmap](#roadmap).
+> **Status:** v1.0. The [API](#api) is stable: version 1 only grows, see [Compatibility](#compatibility). See also the [roadmap](#roadmap).
 
 ## Features
 
 - HTTP(S) checks with status code and keyword matching
 - TCP port checks and SSL certificate expiry warnings
+- DNS record checks, against an expected answer if you like
 - Automatic checks every 30 seconds or more, with incident tracking
+- Maintenance windows: planned work raises no alarm and does not count as downtime
 - Charts of the uptime and response time of the last 90 days
 - Status pages for your users, public or behind a private link
 - Accounts for your team: administrators, editors and read-only viewers
@@ -87,12 +89,23 @@ All settings live in `.env`. See [`.env.example`](.env.example) for the full lis
 | HTTP(S) with keyword | the same, or the answer does not contain the text |
 | TCP port | no connection to the host and port can be opened |
 | SSL certificate | the certificate expires in fewer days than set (14 by default), has expired, is not trusted or belongs to another host |
+| DNS record | the name has no record of the type (A, AAAA, CNAME, MX, NS or TXT), does not exist, or the lookup fails; with an expected answer also when none of the records is that value |
 
 A monitor goes down after 3 failed checks in a row, unless you set another number, and up again with the next successful one.
 
+A DNS monitor asks the DNS servers of the system that PulseWatch runs on, or the server whose IP address you enter. An expected answer is compared like the records: an address in its short form, a host name without the final dot, an MX record as `10 mail.example.com` or just the host, and the text of a TXT record without quotes.
+
 The page of a monitor shows its uptime on each of the last 90 days and its response time over 24 hours, 7 days or 90 days.
 
-Targets on a private network are blocked by default. To check services in your own network, set `PULSEWATCH_TARGET_ALLOWLIST` or `PULSEWATCH_ALLOW_PRIVATE_TARGETS` (see [`.env.example`](.env.example)).
+Targets on a private network are blocked by default, and so are DNS servers that you enter there; the system's own DNS servers are always used. To check services in your own network, set `PULSEWATCH_TARGET_ALLOWLIST` or `PULSEWATCH_ALLOW_PRIVATE_TARGETS` (see [`.env.example`](.env.example)).
+
+## Maintenance windows
+
+Plan work on your services under **Maintenance** in the top bar. A window happens once, from one date and time to another, or every week on the days you choose, for example every Sunday from 03:00 to 04:00. An end time before the start time is on the next day. Times are in the time zone set as `TIME_ZONE` in `.env` (UTC by default).
+
+While a window runs, its monitors are not checked. So they cannot go down and send no notifications, and the time does not count against their uptime. They show a **Maintenance** badge, and their first check runs right after the window. **Check now** still works; its result is kept but does not change the state. An incident that is open when the window starts stays open until the monitor recovers.
+
+Status pages show the windows of their monitors that run now or start within 7 days, with title, time and the names of the affected monitors on that page.
 
 ## Notifications
 
@@ -167,14 +180,14 @@ PulseWatch sends a `POST` request with a JSON body and expects a 2xx answer. Red
 ```
 
 - `event` is `down`, `up` or `test`. For `test`, `delivery_id`, `monitor` and `incident` are `null`.
-- TCP and SSL monitors have a `host` and a `port`, and their `url` is `null`.
+- TCP and SSL monitors have a `host` and a `port`, and their `url` is `null`. DNS monitors have the name they look up as `host`, and no `port`.
 - A message can arrive twice in rare cases; `delivery_id` stays the same, so use it to drop duplicates.
 - With a secret set, `X-PulseWatch-Signature` holds `sha256=` followed by the hex HMAC-SHA256 of the raw request body. Compute the same value and compare it before trusting a request.
 - Webhooks on a private network are blocked by default. Allow them with `PULSEWATCH_TARGET_ALLOWLIST` (see `.env.example`).
 
 ## Status pages
 
-A status page shows people without an account which of your services are up, with the uptime of the last 90 days and recent incidents. Visitors see the names of your monitors, but never their addresses or the cause of an outage.
+A status page shows people without an account which of your services are up, with the uptime of the last 90 days, recent incidents and [maintenance](#maintenance-windows) that runs now or is planned. Visitors see the names of your monitors, but never their addresses or the cause of an outage.
 
 Add one under **Status pages** in the top bar and choose its monitors. Its address is `/status/` followed by the name you give it. There are two kinds:
 
@@ -223,8 +236,14 @@ curl -H "Authorization: Bearer $TOKEN" https://status.example.com/api/v1/monitor
 | `GET /api/v1/monitors/<id>/results/` | Its check results, newest first, 100 per page (`?page=2`) |
 | `GET /api/v1/incidents/` | Incidents, newest first; `?monitor=<id>` and `?open=true` narrow them down |
 | `GET /api/v1/channels/` | Notification channels, without their settings |
+| `GET /api/v1/maintenance-windows/` | All [maintenance windows](#maintenance-windows) |
+| `POST /api/v1/maintenance-windows/` | Add a maintenance window |
+| `GET`, `PATCH`, `DELETE /api/v1/maintenance-windows/<id>/` | One maintenance window |
 | `GET /api/v1/monitors/export/` | All monitors as [YAML](#monitors-as-yaml) |
 | `POST /api/v1/monitors/import/` | Import the YAML in the request body; `?dry_run=true` only checks it |
+| `GET /api/v1/openapi.json` | The [OpenAPI](https://www.openapis.org/) description of all of these, with every key |
+
+The same description is in [`pulsewatch/api/openapi.yaml`](pulsewatch/api/openapi.yaml), so you can read it without an installation or generate a client from it.
 
 A monitor looks like this:
 
@@ -245,6 +264,7 @@ A monitor looks like this:
   "channels": [1, 3],
   "paused": false,
   "state": "up",
+  "in_maintenance": false,
   "last_checked_at": "2026-12-15T10:12:05.123456+00:00",
   "next_check_at": "2026-12-15T10:13:05.123456+00:00",
   "created_at": "2026-12-01T09:00:00.000000+00:00",
@@ -252,8 +272,9 @@ A monitor looks like this:
 }
 ```
 
-- `type` is `http`, `keyword`, `tcp` or `ssl`. Keyword monitors also have a `keyword`. TCP monitors have a `host` and a `port` instead of the HTTP settings, SSL monitors also `cert_expiry_days` and `cert_expires_at`.
-- To add a monitor, send at least a `name` and a `url`, or a `type`, `host` and `port`. What you leave out gets its default value, and the monitor notifies all active channels, as on the page.
+- `type` is `http`, `keyword`, `tcp`, `ssl` or `dns`. Keyword monitors also have a `keyword`. TCP monitors have a `host` and a `port` instead of the HTTP settings, SSL monitors also `cert_expiry_days` and `cert_expires_at`. DNS monitors have the name to look up as `host`, a `record_type`, and a `dns_server` and an `expected_answer`, which may be empty.
+- To add a monitor, send at least a `name` and a `url`, or a `type`, `host` and `port` (`host` alone for DNS). What you leave out gets its default value, and the monitor notifies all active channels, as on the page.
+- `in_maintenance` is `true` while a maintenance window holds its checks.
 - `headers` sets custom headers, such as `{"Authorization": "Bearer ..."}`, and `{}` removes them. Their values are never returned, only `header_names`.
 - `"paused": true` pauses a monitor, `false` resumes it.
 - Values that you cannot change, such as `id` and `state`, are ignored, so you can send back what you got.
@@ -268,9 +289,36 @@ Send JSON with `Content-Type: application/json`. An error has a code and a text 
 }
 ```
 
-The codes are `unauthorized` (401, no valid token), `forbidden` (403, your role may only read), `not_found` (404), `method_not_allowed` (405), `unsupported_media_type` (415) and `invalid`, `invalid_json` or `invalid_parameter` (400).
+The codes are `unauthorized` (401, no valid token), `forbidden` (403, your role may only read), `not_found` (404, also for addresses that do not exist), `method_not_allowed` (405), `unsupported_media_type` (415), `invalid`, `invalid_json` or `invalid_parameter` (400) and `server_error` (500).
+
+A maintenance window looks like this; one that happens once has `starts_at` and `ends_at` instead of `weekdays`, `start_time`, `end_time` and `time_zone`:
+
+```json
+{
+  "id": 3,
+  "title": "Database backup",
+  "repeat": "weekly",
+  "weekdays": ["sun"],
+  "start_time": "03:00",
+  "end_time": "04:00",
+  "time_zone": "Europe/Istanbul",
+  "monitors": [7],
+  "active": false,
+  "next_period": {"starts_at": "2026-12-20T00:00:00+00:00", "ends_at": "2026-12-20T01:00:00+00:00"},
+  "created_at": "2026-12-15T09:00:00.000000+00:00",
+  "updated_at": "2026-12-15T09:00:00.000000+00:00"
+}
+```
+
+`active` says whether it holds the checks now, and `next_period` when it runs now or next, in UTC; it is `null` once a window that happens once is over. To add one, send a `title`, its `monitors` and either `starts_at` and `ends_at`, or `"repeat": "weekly"` with the days and times. A time without an offset is read in the time zone of the installation.
 
 Delete a token on your account page when you no longer need it.
+
+### Compatibility
+
+Version 1 of the API only grows, for every PulseWatch 1.x: new addresses, new keys in answers, new optional settings, and new values of codes such as `type`, `error_type` or `kind`. Write clients that ignore keys they do not know. Removing or renaming something, or changing what it means, would come only with a new version of the API under a new path, next to `/api/v1/`. Every answer of the test suite is checked against [`openapi.yaml`](pulsewatch/api/openapi.yaml), so the description and the code cannot drift apart.
+
+The `detail` texts are meant for people and may change; compare the `error` codes.
 
 ## Monitors as YAML
 
@@ -303,6 +351,7 @@ monitors:
 - `channels` names notification channels that exist already. Channels themselves are not part of the file, because their settings are secrets.
 - The values of custom headers are not exported. An import can set them with `headers`, a map of names and values.
 - Put text in quotes when YAML would read it as something else, such as `"no"`, `"on"` or `"007"`.
+- Maintenance windows are not part of the file.
 
 The API does the same:
 
@@ -330,6 +379,7 @@ scrape_configs:
 | --- | --- |
 | `pulsewatch_monitor_up` | 1 when the monitor is up, 0 when it is down; missing while its state is unknown or it is paused |
 | `pulsewatch_monitor_state` | 1 for the current `state` (`up`, `down`, `unknown` or `paused`), 0 for the others |
+| `pulsewatch_monitor_maintenance` | 1 while a maintenance window holds the checks of the monitor, else 0 |
 | `pulsewatch_monitor_response_seconds` | Response time of the last check |
 | `pulsewatch_monitor_last_check_timestamp_seconds` | When the monitor was last checked |
 | `pulsewatch_monitor_cert_expiry_timestamp_seconds` | When the certificate of an SSL monitor expires |
@@ -389,7 +439,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Architectu
 | v0.1.0 | Email, webhook and Telegram notifications, data retention, published image *(done)* |
 | v0.2 | TCP and SSL expiry checks, Discord/Slack, charts, status pages, first-run wizard *(done)* |
 | v0.3 | Multiple users and roles, REST API, monitors as YAML, Prometheus `/metrics` *(done)* |
-| v1.0 | Maintenance windows, DNS monitoring, a stable API |
+| v1.0 | Maintenance windows, DNS monitoring, a stable API *(done)* |
 
 ## License
 

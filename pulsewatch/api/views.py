@@ -5,10 +5,13 @@ every role; everything else needs a role that may edit. Answers are JSON, errors
 {"error": "<code>", "detail": "<text in the user's language>"}.
 """
 
+import functools
 import json
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
+import yaml
 from django.conf import settings
 from django.core.paginator import InvalidPage, Paginator
 from django.db import transaction
@@ -29,22 +32,27 @@ from pulsewatch.checks.models import CheckResult
 from pulsewatch.checks.services import run_check
 from pulsewatch.incidents.models import Incident
 from pulsewatch.monitors import transfer
-from pulsewatch.monitors.data import MonitorData
-from pulsewatch.monitors.models import Monitor
+from pulsewatch.monitors.data import MaintenanceWindowData, MonitorData
+from pulsewatch.monitors.maintenance import monitors_in_maintenance
+from pulsewatch.monitors.models import MaintenanceWindow, Monitor
 from pulsewatch.monitors.views import CHECK_NOW_COOLDOWN
 from pulsewatch.notifications.models import NotificationChannel
 
 from .serializers import (
     READ_ONLY,
+    WINDOW_READ_ONLY,
     channel_json,
     channel_links,
     incident_json,
     monitor_json,
     result_json,
+    window_json,
+    window_links,
 )
 
 PAGE_SIZE = 100
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+OPENAPI = Path(__file__).resolve().parent / "openapi.yaml"
 
 
 class ApiError(Exception):
@@ -176,9 +184,17 @@ def save_monitor(data: MonitorData) -> Monitor:
     return data.save()
 
 
-def writable(values: dict[str, Any]) -> dict[str, Any]:
+def save_window(data: MaintenanceWindowData) -> MaintenanceWindow:
+    if not data.is_valid():
+        raise ApiError(
+            400, "invalid", _("Some values are not valid; see fields."), fields=data.errors
+        )
+    return data.save()
+
+
+def writable(values: dict[str, Any], read_only: frozenset[str] = READ_ONLY) -> dict[str, Any]:
     """What a client may change. What it got from a GET may come back unchanged."""
-    return {key: value for key, value in values.items() if key not in READ_ONLY}
+    return {key: value for key, value in values.items() if key not in read_only}
 
 
 # --- Endpoints ---------------------------------------------------------------------------
@@ -197,12 +213,33 @@ class Root(ApiView):
         )
 
 
+@functools.cache
+def openapi_document() -> dict[str, Any]:
+    document: dict[str, Any] = yaml.safe_load(OPENAPI.read_text(encoding="utf-8"))
+    return document
+
+
+class OpenApi(ApiView):
+    """openapi.yaml as JSON, with the version of this installation."""
+
+    def get(self, request: HttpRequest) -> HttpResponse:
+        document = openapi_document()
+        info = {**document["info"], "version": settings.PULSEWATCH_VERSION}
+        return JsonResponse({**document, "info": info})
+
+
 class Monitors(ApiView):
     def get(self, request: HttpRequest) -> HttpResponse:
         by_monitor, _by_channel = channel_links()
+        maintenance = monitors_in_maintenance()
         monitors = Monitor.objects.order_by("name", "pk")
         return JsonResponse(
-            {"monitors": [monitor_json(monitor, by_monitor[monitor.pk]) for monitor in monitors]}
+            {
+                "monitors": [
+                    monitor_json(monitor, by_monitor[monitor.pk], monitor.pk in maintenance)
+                    for monitor in monitors
+                ]
+            }
         )
 
     def post(self, request: HttpRequest) -> HttpResponse:
@@ -277,6 +314,36 @@ class Channels(ApiView):
         return JsonResponse(
             {"channels": [channel_json(channel, by_channel[channel.pk]) for channel in channels]}
         )
+
+
+class MaintenanceWindows(ApiView):
+    def get(self, request: HttpRequest) -> HttpResponse:
+        now, by_window = timezone.now(), window_links()
+        windows = MaintenanceWindow.objects.order_by("title", "pk")
+        return JsonResponse(
+            {"maintenance_windows": [window_json(w, by_window[w.pk], now) for w in windows]}
+        )
+
+    def post(self, request: HttpRequest) -> HttpResponse:
+        values = writable(read_object(request), WINDOW_READ_ONLY)
+        window = save_window(MaintenanceWindowData(values, user=request.user))  # type: ignore[arg-type]
+        location = reverse("api:maintenance_window", args=[window.pk])
+        return JsonResponse(window_json(window), status=201, headers={"Location": location})
+
+
+class MaintenanceWindowDetail(ApiView):
+    def get(self, request: HttpRequest, pk: int) -> HttpResponse:
+        return JsonResponse(window_json(get_object_or_404(MaintenanceWindow, pk=pk)))
+
+    def patch(self, request: HttpRequest, pk: int) -> HttpResponse:
+        window = get_object_or_404(MaintenanceWindow, pk=pk)
+        values = writable(read_object(request), WINDOW_READ_ONLY)
+        data = MaintenanceWindowData(values, user=request.user, window=window)  # type: ignore[arg-type]
+        return JsonResponse(window_json(save_window(data)))
+
+    def delete(self, request: HttpRequest, pk: int) -> HttpResponse:
+        get_object_or_404(MaintenanceWindow, pk=pk).delete()
+        return HttpResponse(status=204)
 
 
 class MonitorExport(ApiView):

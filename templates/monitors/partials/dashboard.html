@@ -21,6 +21,17 @@
     </div>
   </div>
 
+  {% if maintenance %}
+    <section class="mt-8" aria-labelledby="maintenance-title">
+      <h2 id="maintenance-title" class="mb-3 text-lg font-semibold">{% translate "Maintenance now" %}</h2>
+      <ul class="space-y-2">
+        {% for period in maintenance %}
+          <li class="alert alert-maintenance">{% blocktranslate with title=period.window.title end=period.ends_at|date:"SHORT_DATETIME_FORMAT" %}“{{ title }}” runs until {{ end }}; its monitors are not checked.{% endblocktranslate %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
   {% if open_incidents %}
     <section class="mt-8" aria-labelledby="open-incidents-title">
       <h2 id="open-incidents-title" class="mb-3 text-lg font-semibold">{% translate "Open incidents" %}</h2>

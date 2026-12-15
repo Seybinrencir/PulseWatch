@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load i18n static tz %}
+
+{% block title %}{% if window %}{% translate "Edit maintenance window" %}{% else %}{% translate "Add maintenance window" %}{% endif %} · PulseWatch{% endblock %}
+
+{% block content %}
+<p class="mb-3 text-sm"><a class="text-blue-600 hover:underline" href="{% url 'monitors:maintenance_list' %}">← {% translate "Maintenance windows" %}</a></p>
+<h1 class="mb-6 text-2xl font-bold">{% if window %}{% translate "Edit maintenance window" %}{% else %}{% translate "Add maintenance window" %}{% endif %}</h1>
+
+<form method="post" class="card max-w-2xl space-y-8" novalidate data-maintenance-form>
+  {% csrf_token %}
+  {% if form.non_field_errors %}
+    <div class="alert alert-error" role="alert">{{ form.non_field_errors|join:" " }}</div>
+  {% endif %}
+
+  <div class="space-y-4">
+    {% include "partials/field.html" with field=form.title %}
+    {% include "partials/choice_row.html" with field=form.repeat %}
+    <div data-show-when-repeat="once" class="grid gap-4 sm:grid-cols-2">
+      {% include "partials/field.html" with field=form.starts_at %}
+      {% include "partials/field.html" with field=form.ends_at %}
+    </div>
+    <div data-show-when-repeat="weekly" class="space-y-4">
+      {% include "partials/choice_row.html" with field=form.weekdays %}
+      <div class="grid gap-4 sm:grid-cols-2">
+        {% include "partials/field.html" with field=form.start_time %}
+        {% include "partials/field.html" with field=form.end_time %}
+      </div>
+    </div>
+    {% get_current_timezone as TIME_ZONE %}
+    <p class="text-xs text-slate-500">{% blocktranslate %}Times are in the {{ TIME_ZONE }} time zone.{% endblocktranslate %}</p>
+  </div>
+
+  {% translate "No monitors yet." as no_monitors %}
+  {% include "partials/checkbox_list.html" with field=form.monitors empty=no_monitors %}
+
+  <div class="flex flex-wrap gap-2">
+    <button type="submit" class="btn btn-primary">{% if window %}{% translate "Save" %}{% else %}{% translate "Add maintenance window" %}{% endif %}</button>
+    <a class="btn" href="{% url 'monitors:maintenance_list' %}">{% translate "Cancel" %}</a>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/maintenance-form.js' %}" defer></script>
+{% endblock %}

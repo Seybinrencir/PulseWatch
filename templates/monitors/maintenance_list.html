@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% load i18n tz %}
+
+{% block title %}{% translate "Maintenance windows" %} · PulseWatch{% endblock %}
+
+{% block content %}
+<div class="mb-2 flex flex-wrap items-center justify-between gap-4">
+  <h1 class="text-2xl font-bold">{% translate "Maintenance windows" %}</h1>
+  {% if user.can_edit %}<a class="btn btn-primary" href="{% url 'monitors:maintenance_create' %}">{% translate "Add maintenance window" %}</a>{% endif %}
+</div>
+{% get_current_timezone as TIME_ZONE %}
+<p class="mb-6 max-w-3xl text-sm text-slate-500">{% blocktranslate %}During a maintenance window its monitors are not checked: they cannot go down and send no notifications, and the time does not count against their uptime. Times are in the {{ TIME_ZONE }} time zone.{% endblocktranslate %}</p>
+
+{% if rows %}
+  <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-xs">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{% translate "Title" %}</th>
+          <th>{% translate "When" %}</th>
+          <th>{% translate "Status" %}</th>
+          <th>{% translate "Monitors" %}</th>
+          {% if user.can_edit %}<th><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for window, period in rows %}
+          <tr>
+            <td class="font-semibold text-slate-900">{{ window.title }}</td>
+            <td>{{ window.schedule }}</td>
+            <td>
+              {% if period is None %}
+                <span class="badge">{% translate "Over" %}</span>
+              {% elif period.starts_at <= now %}
+                <span class="badge badge-maintenance">{% translate "Ongoing" %}</span>
+                <div class="mt-1 text-xs text-slate-500">{% blocktranslate with end=period.ends_at|date:"SHORT_DATETIME_FORMAT" %}until {{ end }}{% endblocktranslate %}</div>
+              {% else %}
+                <span class="badge">{% translate "Planned" %}</span>
+                {% if window.repeat == "weekly" %}<div class="mt-1 text-xs text-slate-500">{% blocktranslate with start=period.starts_at|date:"SHORT_DATETIME_FORMAT" %}next on {{ start }}{% endblocktranslate %}</div>{% endif %}
+              {% endif %}
+            </td>
+            <td>{{ window.monitor_count }}</td>
+            {% if user.can_edit %}
+              <td class="whitespace-nowrap">
+                <div class="flex justify-end gap-2">
+                  <a class="btn btn-sm" href="{% url 'monitors:maintenance_edit' window.pk %}">{% translate "Edit" %}</a>
+                  <a class="btn btn-sm btn-danger" href="{% url 'monitors:maintenance_delete' window.pk %}">{% translate "Delete" %}</a>
+                </div>
+              </td>
+            {% endif %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="card text-center">
+    <p class="font-medium">{% translate "No maintenance windows yet." %}</p>
+    <p class="mt-1 text-sm text-slate-500">{% translate "Plan work on your services ahead, so that it is not reported as an outage." %}</p>
+  </div>
+{% endif %}
+{% endblock %}

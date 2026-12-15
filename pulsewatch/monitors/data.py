@@ -1,4 +1,5 @@
-"""Monitors as plain data, for the REST API and YAML files (AGENTS.md 5.12).
+"""Monitors as plain data, for the REST API and YAML files (AGENTS.md 5.12), and
+maintenance windows for the REST API.
 
 What goes out are the settings of a monitor, but never the values of its custom headers.
 What comes in is checked by the form of the monitor pages, so the same rules apply.
@@ -15,8 +16,8 @@ from django.utils.translation import gettext as _
 from pulsewatch.accounts.models import User
 from pulsewatch.notifications.models import NotificationChannel
 
-from .forms import TYPE_FIELDS, MonitorDataForm
-from .models import Monitor
+from .forms import TYPE_FIELDS, MaintenanceWindowForm, MonitorDataForm
+from .models import WEEKDAYS, MaintenanceWindow, Monitor
 from .services import pause_monitor, resume_monitor
 
 # In this order in the API and in YAML files. Which of them a monitor uses depends on its
@@ -32,6 +33,9 @@ SETTINGS = (
     "host",
     "port",
     "cert_expiry_days",
+    "record_type",
+    "dns_server",
+    "expected_answer",
     "interval_s",
     "timeout_s",
     "fail_threshold",
@@ -40,7 +44,20 @@ SETTINGS = (
 _FOR_EVERY_TYPE = frozenset(
     {"name", "type", "interval_s", "timeout_s", "fail_threshold", "recover_threshold"}
 )
-_TEXT = frozenset({"name", "type", "url", "method", "keyword", "body", "host"})
+_TEXT = frozenset(
+    {
+        "name",
+        "type",
+        "url",
+        "method",
+        "keyword",
+        "body",
+        "host",
+        "record_type",
+        "dns_server",
+        "expected_answer",
+    }
+)
 # Besides the settings: the IDs of its channels, the custom headers (which only come in)
 # and whether it is paused.
 EXTRA = ("channels", "headers", "paused")
@@ -139,3 +156,74 @@ class MonitorData:
         elif self.paused is False and not monitor.is_active:
             resume_monitor(monitor)
         return monitor
+
+
+# The settings of a maintenance window in the API. Which of the times a window uses
+# depends on `repeat`, see forms.REPEAT_FIELDS; it keeps the others.
+WINDOW_SETTINGS = (
+    "title",
+    "repeat",
+    "starts_at",
+    "ends_at",
+    "weekdays",
+    "start_time",
+    "end_time",
+    "monitors",
+)
+
+
+def _window_type_problem(key: str, value: Any) -> str | None:
+    if key in ("title", "repeat"):
+        return None if isinstance(value, str) else _("Enter text.")
+    if key in ("starts_at", "ends_at", "start_time", "end_time"):
+        return None if value is None or isinstance(value, str) else _("Enter text.")
+    if key == "weekdays":
+        ok = isinstance(value, list) and all(isinstance(day, str) for day in value)
+        return None if ok else _('Enter a list of days such as ["mon", "thu"].')
+    if key == "monitors":
+        ok = isinstance(value, list) and all(
+            isinstance(pk, int) and not isinstance(pk, bool) for pk in value
+        )
+        return None if ok else _("Enter a list of monitor IDs.")
+    return _("Unknown setting.")
+
+
+class MaintenanceWindowData:
+    """New settings for one maintenance window, or for a new one, checked by the form of
+    the maintenance pages. `errors` maps a key (or "__all__") to its problems."""
+
+    def __init__(
+        self,
+        values: Mapping[str, Any],
+        *,
+        user: User,
+        window: MaintenanceWindow | None = None,
+    ) -> None:
+        self.problems: dict[str, list[str]] = {}
+        instance = window or MaintenanceWindow(repeat=MaintenanceWindow.Repeat.ONCE)
+        data: dict[str, Any] = {
+            name: getattr(instance, name) for name in WINDOW_SETTINGS if name != "monitors"
+        }
+        data["weekdays"] = [WEEKDAYS[number] for number in instance.weekday_numbers]
+        data["monitors"] = list(instance.monitors.values_list("pk", flat=True)) if window else []
+        for key, value in values.items():
+            problem = _window_type_problem(key, value)
+            if problem:
+                self.problems[key] = [problem]
+            else:
+                data[key] = value
+        self.form = MaintenanceWindowForm(data, instance=window, user=user)
+
+    def is_valid(self) -> bool:
+        return self.form.is_valid() and not self.problems
+
+    @property
+    def errors(self) -> dict[str, list[str]]:
+        found = {
+            key: [str(text) for text in messages] for key, messages in self.form.errors.items()
+        }
+        return {**found, **self.problems}
+
+    def save(self) -> MaintenanceWindow:
+        window: MaintenanceWindow = self.form.save()
+        return window

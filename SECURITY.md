@@ -14,14 +14,14 @@ Only the latest release gets security fixes.
 
 ## What PulseWatch protects against
 
-- **Requests to internal addresses (SSRF).** Checks and notifications never reach loopback, link-local or cloud metadata addresses. Private networks are blocked unless you allow them in `.env`. Each redirect of a check is verified again; notifications do not follow redirects.
+- **Requests to internal addresses (SSRF).** Checks and notifications never reach loopback, link-local or cloud metadata addresses. Private networks are blocked unless you allow them in `.env`. Each redirect of a check is verified again; notifications do not follow redirects. A DNS server that you enter for a DNS monitor must be an IP address and is checked the same way.
 - **Leaked database.** Custom monitor headers and channel settings (bot tokens, webhook URLs and secrets) are encrypted with `FERNET_KEY`. Passwords are stored as hashes.
 - **Password guessing.** After 5 failed logins for a username from one address, further attempts are refused for 5 minutes.
 - **Too many rights.** Viewers cannot change anything, and only administrators manage users. A locked user or one with a new password is logged out everywhere. Temporary passwords are shown once and have to be replaced at the first login.
 - **Lost API tokens.** A token is shown once and stored as a hash. It acts with the current role of its user, so a viewer's token can only read, and locking or deleting the user deletes it. The API takes only tokens, never the login cookie, so other websites cannot use your session through it.
 - **Secrets in exports.** The API, YAML exports and `/metrics` never contain the values of custom headers or the settings of notification channels. Metrics do not contain URLs or hosts either.
 - **Script injection.** A strict Content-Security-Policy allows no inline scripts and no other hosts.
-- **Talkative status pages.** Visitors see the names, states and times of the monitors you choose, never URLs, hosts or error details. A private page opens only with its link or for logged-in users. The link's token is stored as a hash, and it is sent so that it does not appear in access logs.
+- **Talkative status pages.** Visitors see the names, states and times of the monitors you choose, and the titles and times of their maintenance windows, never URLs, hosts or error details. A private page opens only with its link or for logged-in users. The link's token is stored as a hash, and it is sent so that it does not appear in access logs.
 
 ## What you need to take care of
 

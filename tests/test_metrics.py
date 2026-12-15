@@ -9,7 +9,7 @@ from django.utils import timezone
 from pulsewatch.accounts.tokens import create_token
 from pulsewatch.checks.models import CheckResult
 from pulsewatch.incidents.models import Incident
-from pulsewatch.monitors.models import Monitor
+from pulsewatch.monitors.models import MaintenanceWindow, Monitor
 from pulsewatch.notifications.models import NotificationDelivery
 
 pytestmark = pytest.mark.django_db
@@ -132,3 +132,21 @@ def test_notification_deliveries(scrape, user, make_channel):
 
 def test_metrics_need_a_token(client):
     assert client.get("/metrics").status_code == 401
+
+
+def test_maintenance(scrape, user):
+    shop = Monitor.objects.create(owner=user, name="Shop", url="https://shop.example.com/")
+    mail = Monitor.objects.create(owner=user, name="Mail", url="https://mail.example.com/")
+    now = timezone.now()
+    window = MaintenanceWindow.objects.create(
+        owner=user,
+        title="Upgrade",
+        starts_at=now - timedelta(hours=1),
+        ends_at=now + timedelta(hours=1),
+    )
+    window.monitors.add(shop)
+
+    found = samples(scrape())
+
+    assert found[f'pulsewatch_monitor_maintenance{{id="{shop.pk}",name="Shop",type="http"}}'] == "1"
+    assert found[f'pulsewatch_monitor_maintenance{{id="{mail.pk}",name="Mail",type="http"}}'] == "0"

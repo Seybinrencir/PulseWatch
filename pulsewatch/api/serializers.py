@@ -4,13 +4,16 @@ Nothing here gives out a secret: no values of custom headers, no channel configu
 """
 
 from collections import defaultdict
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
+
+from django.utils import timezone
 
 from pulsewatch.checks.models import CheckResult
 from pulsewatch.incidents.models import Incident
 from pulsewatch.monitors.data import settings_of
-from pulsewatch.monitors.models import Monitor
+from pulsewatch.monitors.maintenance import in_maintenance, next_period
+from pulsewatch.monitors.models import WEEKDAYS, MaintenanceWindow, Monitor
 from pulsewatch.notifications.models import MonitorChannel, NotificationChannel
 
 # Keys that the API returns but does not take. A client may send them back unchanged.
@@ -19,6 +22,7 @@ READ_ONLY = frozenset(
         "id",
         "header_names",
         "state",
+        "in_maintenance",
         "last_checked_at",
         "next_check_at",
         "cert_expires_at",
@@ -29,7 +33,8 @@ READ_ONLY = frozenset(
 
 
 def iso(value: datetime | None) -> str | None:
-    return value.isoformat() if value is not None else None
+    """Always in UTC, also a time that came in with another offset."""
+    return value.astimezone(UTC).isoformat() if value is not None else None
 
 
 def channel_links() -> tuple[dict[int, list[int]], dict[int, list[int]]]:
@@ -43,16 +48,22 @@ def channel_links() -> tuple[dict[int, list[int]], dict[int, list[int]]]:
     return by_monitor, by_channel
 
 
-def monitor_json(monitor: Monitor, channels: list[int] | None = None) -> dict[str, Any]:
+def monitor_json(
+    monitor: Monitor, channels: list[int] | None = None, maintenance: bool | None = None
+) -> dict[str, Any]:
+    """`channels` and `maintenance` are looked up when they are not given."""
     if channels is None:
         links = monitor.channels.order_by("pk")  # type: ignore[attr-defined]
         channels = list(links.values_list("pk", flat=True))
+    if maintenance is None:
+        maintenance = in_maintenance(monitor.pk)
     data: dict[str, Any] = {"id": monitor.pk, **settings_of(monitor)}
     if monitor.is_http:
         data["header_names"] = monitor.header_names  # the values are secrets
     data["channels"] = channels
     data["paused"] = not monitor.is_active
     data["state"] = monitor.state
+    data["in_maintenance"] = maintenance
     data["last_checked_at"] = iso(monitor.last_checked_at)
     data["next_check_at"] = iso(monitor.next_check_at) if monitor.is_active else None
     if monitor.type == Monitor.Type.SSL:
@@ -98,3 +109,48 @@ def channel_json(channel: NotificationChannel, monitors: list[int]) -> dict[str,
         "active": channel.is_active,
         "monitors": monitors,
     }
+
+
+# Keys of a maintenance window that the API returns but does not take.
+WINDOW_READ_ONLY = frozenset(
+    {"id", "time_zone", "active", "next_period", "created_at", "updated_at"}
+)
+
+
+def window_links() -> dict[int, list[int]]:
+    """Monitor IDs by maintenance window ID, in one query."""
+    by_window: dict[int, list[int]] = defaultdict(list)
+    links = MaintenanceWindow.monitors.through.objects.order_by(
+        "maintenancewindow_id", "monitor_id"
+    )
+    for window_id, monitor_id in links.values_list("maintenancewindow_id", "monitor_id"):
+        by_window[window_id].append(monitor_id)
+    return by_window
+
+
+def window_json(
+    window: MaintenanceWindow, monitors: list[int] | None = None, now: datetime | None = None
+) -> dict[str, Any]:
+    """The times that its kind uses. `next_period` is the time that runs now or comes next,
+    None once the window is over. `monitors` is looked up when it is not given."""
+    if monitors is None:
+        monitors = list(window.monitors.order_by("pk").values_list("pk", flat=True))
+    now = now or timezone.now()
+    data: dict[str, Any] = {"id": window.pk, "title": window.title, "repeat": window.repeat}
+    if window.repeat == MaintenanceWindow.Repeat.ONCE:
+        data["starts_at"] = iso(window.starts_at)
+        data["ends_at"] = iso(window.ends_at)
+    else:
+        data["weekdays"] = [WEEKDAYS[number] for number in window.weekday_numbers]
+        data["start_time"] = window.start_time.strftime("%H:%M") if window.start_time else None
+        data["end_time"] = window.end_time.strftime("%H:%M") if window.end_time else None
+        data["time_zone"] = timezone.get_default_timezone_name()
+    data["monitors"] = monitors
+    period = next_period(window, now)
+    data["active"] = period is not None and period.is_active(now)
+    data["next_period"] = (
+        {"starts_at": iso(period.starts_at), "ends_at": iso(period.ends_at)} if period else None
+    )
+    data["created_at"] = iso(window.created_at)
+    data["updated_at"] = iso(window.updated_at)
+    return data

@@ -314,6 +314,58 @@ def test_expiring_certificate_opens_an_incident(user, check, ssl_engine):
     assert monitor.state == Monitor.State.UP
 
 
+# --- DNS -------------------------------------------------------------------------------------
+
+
+def dns_monitor(owner, **kwargs):
+    return make_monitor(owner, type=Monitor.Type.DNS, url="", host="example.com", **kwargs)
+
+
+def test_dns_monitor_looks_up_its_record(user):
+    asked = []
+
+    def lookup(name, record_type, server, timeout_s):
+        asked.append((name, record_type, server, timeout_s))
+        return ["10 mail.example.com"]
+
+    monitor = dns_monitor(
+        user,
+        record_type="MX",
+        dns_server="9.9.9.9",
+        expected_answer="mail.example.com",
+        timeout_s=5,
+    )
+
+    result = run_check(monitor, dns_lookup=lookup)
+
+    assert asked == [("example.com", "MX", "9.9.9.9", 5.0)]
+    assert result.ok is True
+    assert result.response_ms is not None
+    assert monitor.state == Monitor.State.UP
+
+
+def test_an_unexpected_dns_answer_opens_an_incident(user):
+    monitor = dns_monitor(user, expected_answer="93.184.216.34", fail_threshold=1)
+
+    result = run_check(monitor, dns_lookup=lambda *args: ["192.0.2.1"])
+
+    assert result.error_type == CheckResult.Error.DNS_MISMATCH
+    assert result.get_error_type_display() == "Unexpected DNS answer"
+    assert result.error_detail == "expected 93.184.216.34, got 192.0.2.1"
+    assert Incident.objects.get().cause == CheckResult.Error.DNS_MISMATCH
+    assert monitor.state == Monitor.State.DOWN
+
+
+def test_dns_monitor_obeys_the_target_policy(user, settings):
+    monitor = dns_monitor(user, dns_server="192.168.1.1")
+
+    result = run_check(monitor, dns_lookup=lambda *args: ["93.184.216.34"])
+
+    assert result.error_type == CheckResult.Error.BLOCKED
+    settings.PULSEWATCH_ALLOW_PRIVATE_TARGETS = True
+    assert run_check(monitor, dns_lookup=lambda *args: ["93.184.216.34"]).ok is True
+
+
 def test_log_line_has_no_url(user, check, router, caplog):
     router.route().mock(side_effect=respond(200))
     monitor = make_monitor(user, url="https://example.com/hook?token=SECRET-TOKEN")

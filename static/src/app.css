@@ -21,7 +21,15 @@
 
 @layer base {
   /* Django form widgets carry no classes. */
-  input:where([type="text"], [type="password"], [type="url"], [type="number"], [type="email"]),
+  input:where(
+      [type="text"],
+      [type="password"],
+      [type="url"],
+      [type="number"],
+      [type="email"],
+      [type="datetime-local"],
+      [type="time"]
+    ),
   select,
   textarea {
     @apply block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs placeholder:text-slate-400;
@@ -31,7 +39,7 @@
   textarea {
     @apply font-mono;
   }
-  input[type="checkbox"] {
+  input:where([type="checkbox"], [type="radio"]) {
     @apply size-4 accent-blue-600;
   }
   input[type="file"] {
@@ -79,6 +87,9 @@
   .badge-paused {
     @apply bg-amber-100 text-amber-800;
   }
+  .badge-maintenance {
+    @apply bg-blue-100 text-blue-800;
+  }
 
   /* Django message levels: alert-success, alert-error, alert-info ... */
   .alert {
@@ -93,6 +104,9 @@
   .alert-info,
   .alert-warning {
     @apply border-amber-200 bg-amber-50 text-amber-900;
+  }
+  .alert-maintenance {
+    @apply border-blue-200 bg-blue-50 text-blue-900;
   }
 
   /* relative: otherwise the sr-only headers are placed outside the scrolling box around the
@@ -125,6 +139,9 @@
   }
   .overall-unknown {
     @apply border-slate-200 bg-white text-slate-700;
+  }
+  .overall-maintenance {
+    @apply border-blue-200 bg-blue-50 text-blue-900;
   }
 
   /* Charts are inline SVG without a viewBox: positions are in percent, text keeps its size. */
@@ -164,6 +181,13 @@
     @apply max-h-60 space-y-1 overflow-y-auto;
   }
   .checkbox-list label {
+    @apply flex items-center gap-2 text-sm text-slate-700;
+  }
+  /* RadioSelect or CheckboxSelectMultiple with a few short choices: in one row. */
+  .choice-row > div {
+    @apply flex flex-wrap gap-x-5 gap-y-1;
+  }
+  .choice-row label {
     @apply flex items-center gap-2 text-sm text-slate-700;
   }
   .has-error :is(input, select, textarea) {
