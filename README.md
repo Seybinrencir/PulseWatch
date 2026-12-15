@@ -5,7 +5,7 @@
 
 **Self-hosted uptime monitoring.** PulseWatch checks your websites, APIs, TCP services and SSL certificates at regular intervals and notifies you by email, webhook, Telegram, Discord or Slack when something goes down. It runs on your own server with a single `docker compose up -d`, and your data never leaves it.
 
-> **Status:** v0.2. Monitoring, notifications and status pages work; expect changes before v1.0. See the [roadmap](#roadmap).
+> **Status:** v0.3. Monitoring, notifications, status pages, user roles and the API work; expect changes before v1.0. See the [roadmap](#roadmap).
 
 ## Features
 
@@ -15,6 +15,8 @@
 - Charts of the uptime and response time of the last 90 days
 - Status pages for your users, public or behind a private link
 - Accounts for your team: administrators, editors and read-only viewers
+- A REST API with tokens, and monitors as YAML files that you can keep in Git
+- Prometheus metrics at `/metrics`
 - Notifications by email, signed webhook, **Telegram**, Discord and Slack
 - SSRF-hardened check engine: no accidental requests to cloud metadata or your internal network
 - Encrypted secrets at rest
@@ -191,15 +193,150 @@ All users see the same monitors, channels and status pages. Their role decides w
 | Add, change and delete them, run a check, send a test notification | | ✓ | ✓ |
 | Add, change and delete users | | | ✓ |
 
-Administrators add users under **Users** in the top bar. PulseWatch shows a temporary password once. Pass it on; the new user replaces it at the first login. On the same page you can change a role, lock an account, replace a forgotten password or delete a user. The monitors, channels and status pages of a deleted user stay.
+Administrators add users under **Users** in the top bar. PulseWatch shows a temporary password once. Pass it on; the new user replaces it at the first login. On the same page you can change a role, lock an account, replace a forgotten password or delete a user. Locking an account ends its sessions and deletes its API tokens. The monitors, channels and status pages of a deleted user stay.
 
-Click your name in the top bar to change your own password.
+Click your name in the top bar to change your own password or to create [API tokens](#api).
 
 Administrators cannot delete or lock themselves or change their own role, so one of them is always left. If that one has forgotten the password, set a new one on the command line:
 
 ```bash
 docker compose exec web python manage.py changepassword <username>
 ```
+
+## API
+
+Programs use PulseWatch through a JSON API at `/api/v1/`. To get a token, click your name in the top bar and create one under **API tokens**. A token works with your role, so a viewer's token can only read. PulseWatch shows it once and stores only a hash of it.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" https://status.example.com/api/v1/monitors/
+```
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/v1/` | Your username and role, and the version of PulseWatch |
+| `GET /api/v1/monitors/` | All monitors |
+| `POST /api/v1/monitors/` | Add a monitor |
+| `GET /api/v1/monitors/<id>/` | One monitor |
+| `PATCH /api/v1/monitors/<id>/` | Change a monitor; what you leave out stays as it is |
+| `DELETE /api/v1/monitors/<id>/` | Delete a monitor with its history |
+| `POST /api/v1/monitors/<id>/check/` | Check it now and get the result |
+| `GET /api/v1/monitors/<id>/results/` | Its check results, newest first, 100 per page (`?page=2`) |
+| `GET /api/v1/incidents/` | Incidents, newest first; `?monitor=<id>` and `?open=true` narrow them down |
+| `GET /api/v1/channels/` | Notification channels, without their settings |
+| `GET /api/v1/monitors/export/` | All monitors as [YAML](#monitors-as-yaml) |
+| `POST /api/v1/monitors/import/` | Import the YAML in the request body; `?dry_run=true` only checks it |
+
+A monitor looks like this:
+
+```json
+{
+  "id": 7,
+  "name": "My API",
+  "type": "http",
+  "url": "https://api.example.com/health",
+  "method": "GET",
+  "expected_status": 200,
+  "body": "",
+  "interval_s": 60,
+  "timeout_s": 10,
+  "fail_threshold": 3,
+  "recover_threshold": 1,
+  "header_names": ["Authorization"],
+  "channels": [1, 3],
+  "paused": false,
+  "state": "up",
+  "last_checked_at": "2026-12-15T10:12:05.123456+00:00",
+  "next_check_at": "2026-12-15T10:13:05.123456+00:00",
+  "created_at": "2026-12-01T09:00:00.000000+00:00",
+  "updated_at": "2026-12-01T09:00:00.000000+00:00"
+}
+```
+
+- `type` is `http`, `keyword`, `tcp` or `ssl`. Keyword monitors also have a `keyword`. TCP monitors have a `host` and a `port` instead of the HTTP settings, SSL monitors also `cert_expiry_days` and `cert_expires_at`.
+- To add a monitor, send at least a `name` and a `url`, or a `type`, `host` and `port`. What you leave out gets its default value, and the monitor notifies all active channels, as on the page.
+- `headers` sets custom headers, such as `{"Authorization": "Bearer ..."}`, and `{}` removes them. Their values are never returned, only `header_names`.
+- `"paused": true` pauses a monitor, `false` resumes it.
+- Values that you cannot change, such as `id` and `state`, are ignored, so you can send back what you got.
+
+Send JSON with `Content-Type: application/json`. An error has a code and a text in the language of your account:
+
+```json
+{
+  "error": "invalid",
+  "detail": "Some values are not valid; see fields.",
+  "fields": {"interval_s": ["Ensure this value is greater than or equal to 30."]}
+}
+```
+
+The codes are `unauthorized` (401, no valid token), `forbidden` (403, your role may only read), `not_found` (404), `method_not_allowed` (405), `unsupported_media_type` (415) and `invalid`, `invalid_json` or `invalid_parameter` (400).
+
+Delete a token on your account page when you no longer need it.
+
+## Monitors as YAML
+
+**Export** on the dashboard downloads all monitors as a YAML file, and **Import** reads such a file. Use it to move monitors to another installation, or keep the file in Git and change your monitors there.
+
+```yaml
+version: 1
+monitors:
+- name: My API
+  type: http
+  url: https://api.example.com/health
+  method: GET
+  expected_status: 200
+  interval_s: 60
+  timeout_s: 10
+  fail_threshold: 3
+  recover_threshold: 1
+  paused: false
+  channels:
+  - Ops mail
+- name: Database
+  type: tcp
+  host: db.example.com
+  port: 5432
+```
+
+- An import shows what it would change before it saves anything. If one entry has an error, it saves nothing.
+- Monitors are matched by their name: an existing one is changed, the others are added. An import never deletes a monitor.
+- What an entry leaves out keeps its current value. A new monitor gets the default values and, without `channels`, all active channels.
+- `channels` names notification channels that exist already. Channels themselves are not part of the file, because their settings are secrets.
+- The values of custom headers are not exported. An import can set them with `headers`, a map of names and values.
+- Put text in quotes when YAML would read it as something else, such as `"no"`, `"on"` or `"007"`.
+
+The API does the same:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" https://status.example.com/api/v1/monitors/export/ > monitors.yaml
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/yaml" --data-binary @monitors.yaml \
+  "https://status.example.com/api/v1/monitors/import/?dry_run=true"
+```
+
+## Prometheus metrics
+
+`/metrics` has the state of every monitor for Prometheus. It needs an API token, of any role:
+
+```yaml
+scrape_configs:
+  - job_name: pulsewatch
+    scheme: https
+    authorization:
+      credentials: pw_...
+    static_configs:
+      - targets: ["status.example.com"]
+```
+
+| Metric | Value |
+| --- | --- |
+| `pulsewatch_monitor_up` | 1 when the monitor is up, 0 when it is down; missing while its state is unknown or it is paused |
+| `pulsewatch_monitor_state` | 1 for the current `state` (`up`, `down`, `unknown` or `paused`), 0 for the others |
+| `pulsewatch_monitor_response_seconds` | Response time of the last check |
+| `pulsewatch_monitor_last_check_timestamp_seconds` | When the monitor was last checked |
+| `pulsewatch_monitor_cert_expiry_timestamp_seconds` | When the certificate of an SSL monitor expires |
+| `pulsewatch_notification_deliveries` | Notifications by `status`: `pending`, `sent` or `failed` |
+| `pulsewatch_info` | 1, with the `version` of PulseWatch |
+
+The metrics of a monitor have the labels `id`, `name` and `type`, never its URL or host. For example, alert when a monitor is down for 5 minutes with `pulsewatch_monitor_up == 0` and `for: 5m`.
 
 ## Language
 
@@ -251,7 +388,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Architectu
 | v0.1-beta | Background checks (Celery), incidents, dashboard *(done)* |
 | v0.1.0 | Email, webhook and Telegram notifications, data retention, published image *(done)* |
 | v0.2 | TCP and SSL expiry checks, Discord/Slack, charts, status pages, first-run wizard *(done)* |
-| v0.3 | Multiple users and roles, REST API, monitors as YAML, Prometheus `/metrics` |
+| v0.3 | Multiple users and roles, REST API, monitors as YAML, Prometheus `/metrics` *(done)* |
+| v1.0 | Maintenance windows, DNS monitoring, a stable API |
 
 ## License
 

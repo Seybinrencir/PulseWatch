@@ -9,13 +9,14 @@ from typing import Any
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Page, Paginator
+from django.db import transaction
 from django.db.models import Avg, Count, OuterRef, Q, QuerySet, Subquery
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
-from django.views.decorators.http import require_http_methods, require_POST
+from django.views.decorators.http import require_http_methods, require_POST, require_safe
 from django.views.decorators.vary import vary_on_headers
 
 from pulsewatch.accounts.permissions import editor_required
@@ -25,7 +26,8 @@ from pulsewatch.checks.models import CheckResult
 from pulsewatch.checks.services import run_check
 from pulsewatch.incidents.models import Incident
 
-from .forms import MonitorForm
+from . import transfer
+from .forms import ImportForm, MonitorForm
 from .models import Monitor
 from .services import pause_monitor, resume_monitor
 
@@ -205,3 +207,41 @@ def _redirect_back(request: HttpRequest, monitor: Monitor) -> HttpResponse:
     ):
         return redirect(next_url)
     return redirect("monitors:detail", pk=monitor.pk)
+
+
+@login_required
+@require_safe
+def monitor_export(request: HttpRequest) -> HttpResponse:
+    """All monitors as a YAML file, see transfer.py."""
+    response = HttpResponse(transfer.export_yaml(), content_type=transfer.CONTENT_TYPE)
+    response["Content-Disposition"] = f'attachment; filename="{transfer.FILENAME}"'
+    return response
+
+
+@editor_required
+@require_http_methods(["GET", "POST"])
+def monitor_import(request: HttpRequest) -> HttpResponse:
+    """Show what a YAML file would change; save it when its text comes back confirmed."""
+    posted = request.method == "POST"
+    form = ImportForm(request.POST if posted else None, request.FILES if posted else None)
+    plan, content = None, ""
+    if posted and form.is_valid():
+        content = form.cleaned_data["content"]
+        with transaction.atomic():  # what is shown is what is saved
+            plan = transfer.plan_import(content, request.user)  # type: ignore[arg-type]
+            if plan.ok and not form.is_upload:
+                transfer.apply_import(plan)
+                messages.success(
+                    request,
+                    _("Import done: %(added)d added, %(changed)d changed, %(kept)d unchanged.")
+                    % {
+                        "added": plan.count("add"),
+                        "changed": plan.count("change"),
+                        "kept": plan.count("keep"),
+                    },
+                )
+                return redirect("home")
+        form = ImportForm()  # for another file
+    pending = plan.count("add") + plan.count("change") if plan else 0
+    context = {"form": form, "plan": plan, "content": content, "pending": pending}
+    return render(request, "monitors/import.html", context)

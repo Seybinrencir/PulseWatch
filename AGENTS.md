@@ -26,6 +26,7 @@ PulseWatch is a **self-hosted** uptime monitor. It checks websites, APIs and TCP
 | UI languages | English (default) + Turkish, selectable by the user, from v0.1 (see 5.8) |
 | User model | One installation is one shared workspace with the roles viewer, editor and admin (see 5.11). No teams, no rights per monitor |
 | Frontend | Django Templates + HTMX + Tailwind (standalone CLI). No Node.js, no React |
+| API | JSON from plain Django views (no DRF) under `/api/v1/`, API tokens instead of sessions (see 5.12) |
 | Monitoring scope | v0.1: HTTP(S) + keyword. v0.2: TCP + SSL expiry. Later: DNS. No ICMP ping |
 | Notification channels | v0.1: email, generic webhook, **Telegram**. v0.2: Discord, Slack |
 | Installation | Docker Compose + GHCR image (amd64 + arm64) |
@@ -46,6 +47,7 @@ pulsewatch/
 │   ├── incidents/       state machine, Incident
 │   ├── notifications/   channels (email.py, webhook.py, telegram.py ...), outbox
 │   ├── statuspages/     public / token-protected status pages
+│   ├── api/             REST API (/api/v1/) and /metrics, both with API tokens
 │   └── core/            /healthz, encryption helpers, shared code
 ├── locale/              tr/LC_MESSAGES/django.po
 ├── templates/  static/
@@ -173,12 +175,20 @@ Discord and Slack rules:
 ### 5.11 Users and roles (v0.3)
 - All users see the same monitors, channels and status pages: never filter by `owner`. The owner is the user who added the record. It is set once, an edit keeps it, and it gives no rights.
 - `viewer` sees everything and changes nothing, `editor` manages monitors, channels and status pages, `admin` also manages users. Only `User.can_edit` and `User.can_manage_users` know this; nothing else looks at `role`.
-- A view that changes something has `editor_required` or `admin_required` (`accounts/permissions.py`) as its outermost decorator, every other one `login_required`. Templates hide what the role may not do, which never replaces the check. `tests/test_roles.py` has a table of all addresses and fails when a new one is missing.
+- A view that changes something has `editor_required` or `admin_required` (`accounts/permissions.py`) as its outermost decorator, every other one `login_required`. API views derive from `api.views.ApiView` instead (see 5.12). Templates hide what the role may not do, which never replaces the check. `tests/test_roles.py` has a table of all addresses, the API included, and fails when a new one is missing.
 - A refused request gets a 403. HTMX requests that are refused or redirected also get `HX-Refresh`, because the open page is out of date (`HtmxReloadMiddleware`).
 - Administrators add users; there is no sign-up and no invitation by email. A temporary password is shown once, is never logged, and opens only the account page until the user has replaced it.
 - There is always an administrator: nobody can delete, lock or demote themselves, and `accounts/users.py` checks the acting administrator again under a row lock.
 - `owner` is `PROTECT`. Delete a user with `services.delete_user`, which hands over what they have added. A new model with an `owner` belongs into `OWNED_MODELS`.
 - `is_staff` and `is_superuser` follow the role in `User.save()`, so never set a role with `update()`. `User` is not in the Django admin, because these rules would not hold there.
+
+### 5.12 API, YAML and metrics (v0.3)
+- Every API view derives from `api.views.ApiView`, also `/metrics`. It takes only an API token (`Authorization: Bearer pw_...`), never a session, and is therefore exempt from CSRF. GET is open to every role, every other method needs `User.can_edit`. Errors are JSON: `{"error": "<code>", "detail": "<text>"}`.
+- `ApiToken` (accounts) is 256 random bits after `pw_`. Only its SHA-256 is stored, it is shown once, and neither the token nor a request URL with it is logged. It acts with the current role of its user. Users create and delete their own tokens on the account page; locking a user (`services.end_sessions`) and deleting one delete their tokens.
+- Monitors come in through `monitors/data.py`, which checks them with `MonitorDataForm`: the API and YAML follow the rules of the monitor form. Settings that are left out keep their current value; a new monitor gets the defaults of the form, all active channels included.
+- No answer contains the values of custom headers or the `config` of a channel. JSON keys, error codes and YAML keys are English; `detail` and field messages are in the user's language.
+- `monitors/transfer.py` writes YAML with `safe_dump` and reads it with `safe_load` only, at most 1 MB and 500 monitors. An import matches monitors by name, shows what it changes, saves all entries or none and never deletes a monitor. Channels are named in the file, never exported.
+- Metric labels carry the ID, name and type of a monitor, never its URL or host. Metric names and help texts are English.
 
 ## 6. Data model
 
@@ -192,7 +202,7 @@ Discord and Slack rules:
 | `MonitorChannel` | monitor ↔ channel | v0.1 |
 | `NotificationDelivery` | outbox: event, status, attempts, next_attempt_at, last_error | v0.1 |
 | `StatusPage` + `StatusPageMonitor` | slug, is_public, access_token_hash | v0.2 |
-| `ApiToken` | token_hash, last_used_at | v0.3 |
+| `ApiToken` | user (CASCADE), name, token_hash (SHA-256, unique), created_at, last_used_at (written at most once a minute) | v0.3 |
 
 `AUTH_USER_MODEL = "accounts.User"` (custom user, defined from the first migration). The UI language preference is `User.language` (`en` | `tr`). Since v0.3 there are also `User.role` (`admin` | `editor` | `viewer`) and `User.must_change_password`.
 
@@ -233,6 +243,7 @@ Run ruff, mypy and pytest before calling a task finished; if any is red, it is n
 | Models and services | pytest-django + factory_boy + time-machine | incident transitions, thresholds, retention task |
 | Notifications | pytest + respx | email/webhook/Telegram payloads, HMAC signature, Telegram 429/4xx handling, token never in `last_error`, message rendered in `en` and `tr` |
 | i18n | pytest-django | language switcher, user preference wins over `Accept-Language`, no missing `tr` entries |
+| API | pytest-django | every address and role in `tests/test_roles.py`; no secret in any answer; YAML export imports without changes |
 | Integration | real PostgreSQL + Redis in CI | dispatcher and `SKIP LOCKED`; end to end: monitor → check → incident → notification |
 | Security | bandit, pip-audit, Trivy, CodeQL | code, dependencies, image |
 
@@ -271,4 +282,4 @@ ICMP ping, React/Node.js, per-monitor Beat tasks, table partitioning, multi-user
 | v0.3 | 13–16 | Multi-user + roles, REST API + tokens, YAML import/export, `/metrics` | — |
 | v1.0 | later | Maintenance windows, DNS monitoring, stable API | — |
 
-**Current phase: v0.3.** (Phase 1 done 2026-12-11, phase 2 done 2026-12-11, phase 3 done 2026-12-11, phase 4 done 2026-12-12 with the v0.1.0 release, v0.2 done 2026-12-14 with the v0.2.0 release.) Update this line when a phase meets its "done when" criterion.
+**Current phase: v1.0.** (Phase 1 done 2026-12-11, phase 2 done 2026-12-11, phase 3 done 2026-12-11, phase 4 done 2026-12-12 with the v0.1.0 release, v0.2 done 2026-12-14 with the v0.2.0 release, v0.3 done 2026-12-15 with the v0.3.0 release.) Update this line when a phase meets its "done when" criterion.

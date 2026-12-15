@@ -33,14 +33,16 @@ def set_temporary_password(user: User) -> str:
 
 
 def end_sessions(user: User) -> None:
-    """Log the user out everywhere.
+    """Log the user out everywhere and delete the user's API tokens.
 
     Django ignores the sessions of a locked user, but would accept them again as soon as the
-    user is unlocked.
+    user is unlocked. Tokens of a locked user do not work either; deleting them means that
+    unlocking the account does not bring them back.
     """
     for session in Session.objects.filter(expire_date__gt=timezone.now()).iterator():
         if session.get_decoded().get(SESSION_KEY) == str(user.pk):
             session.delete()
+    user.api_tokens.all().delete()  # type: ignore[attr-defined]
 
 
 @transaction.atomic
