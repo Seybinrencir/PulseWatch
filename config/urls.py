@@ -10,12 +10,14 @@ from pulsewatch.accounts.views import (
     token_create,
     token_delete,
 )
+from pulsewatch.api.metrics import Metrics
 from pulsewatch.core.views import healthz
 from pulsewatch.monitors.views import dashboard
 from pulsewatch.statuspages.views import status_page
 
 urlpatterns = [
     path("healthz", healthz, name="healthz"),
+    path("metrics", Metrics.as_view(), name="metrics"),
     path("api/v1/", include("pulsewatch.api.urls")),
     path("", dashboard, name="home"),
     path("monitors/", include("pulsewatch.monitors.urls")),

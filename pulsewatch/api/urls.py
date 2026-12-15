@@ -1,4 +1,4 @@
-"""The REST API, version 1."""
+"""The REST API, version 1. /metrics is in config/urls.py."""
 
 from django.urls import path
 

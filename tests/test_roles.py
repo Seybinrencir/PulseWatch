@@ -59,9 +59,10 @@ ACCESS = {
     "users:delete": ADMIN,
 }
 
-# The API takes a token instead of a session (AGENTS.md 5.12), and the methods
+# The API and /metrics take a token instead of a session (AGENTS.md 5.12), and the methods
 # that each address answers. Reading is open to every role, everything else needs an editor.
 API_ACCESS = {
+    "metrics": ["GET"],
     "api:root": ["GET"],
     "api:monitors": ["GET", "POST"],
     "api:monitor": ["GET", "PATCH", "DELETE"],
