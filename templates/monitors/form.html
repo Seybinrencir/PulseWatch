@@ -5,8 +5,8 @@
 
 {% block content %}
 <p class="mb-3 text-sm">
-  {% if monitor %}<a class="text-blue-600 hover:underline" href="{% url 'monitors:detail' monitor.pk %}">← {{ monitor.name }}</a>
-  {% else %}<a class="text-blue-600 hover:underline" href="{% url 'home' %}">← {% translate "Monitors" %}</a>{% endif %}
+  {% if monitor %}<a class="text-blue-600 dark:text-blue-400 hover:underline" href="{% url 'monitors:detail' monitor.pk %}">← {{ monitor.name }}</a>
+  {% else %}<a class="text-blue-600 dark:text-blue-400 hover:underline" href="{% url 'home' %}">← {% translate "Monitors" %}</a>{% endif %}
 </p>
 <h1 class="mb-6 text-2xl font-bold">{% if monitor %}{% translate "Edit monitor" %}{% else %}{% translate "Add monitor" %}{% endif %}</h1>
 
@@ -47,7 +47,7 @@
   {% translate "No notification channels yet. Add one under “Notifications” in the menu." as no_channels %}
   {% include "partials/checkbox_list.html" with field=form.channels empty=no_channels %}
 
-  <details data-show-when-type="http keyword" class="group border-t border-slate-200 pt-6"{% if form.method.errors or form.expected_status.errors or form.body.errors or form.headers_text.errors %} open{% endif %}>
+  <details data-show-when-type="http keyword" class="group border-t border-slate-200 dark:border-slate-800 pt-6"{% if form.method.errors or form.expected_status.errors or form.body.errors or form.headers_text.errors %} open{% endif %}>
     <summary class="cursor-pointer text-base font-semibold select-none">{% translate "Advanced: request options" %}</summary>
     <div class="mt-4 space-y-4">
       <div class="grid gap-4 sm:grid-cols-2">

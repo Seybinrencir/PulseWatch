@@ -14,12 +14,33 @@
 @source "../../templates";
 @source "../js";
 
+/* Dark theme: data-theme="dark" on <html> (the theme cookie, set by static/js/theme.js), or
+   the system setting while there is no cookie. Every color utility in a template has its
+   dark: counterpart next to it. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme]), :root:not([data-theme]) *) {
+      @slot;
+    }
+  }
+}
+
 @theme {
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
 
 @layer base {
+  :root {
+    color-scheme: light;
+    @variant dark {
+      color-scheme: dark;
+    }
+  }
+
   /* Django form widgets carry no classes. */
   input:where(
       [type="text"],
@@ -32,9 +53,11 @@
     ),
   select,
   textarea {
-    @apply block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs placeholder:text-slate-400;
+    @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs placeholder:text-slate-400;
     @apply focus:border-blue-500 focus:outline-2 focus:outline-blue-500/30;
     @apply disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 disabled:shadow-none;
+    @apply dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500;
+    @apply dark:disabled:bg-slate-800 dark:disabled:text-slate-400;
   }
   textarea {
     @apply font-mono;
@@ -43,22 +66,26 @@
     @apply size-4 accent-blue-600;
   }
   input[type="file"] {
-    @apply block w-full cursor-pointer text-sm text-slate-700;
-    @apply file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-solid file:border-slate-300 file:bg-white file:px-3.5 file:py-2 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-50;
+    @apply block w-full cursor-pointer text-sm text-slate-700 dark:text-slate-300;
+    @apply file:mr-3 file:cursor-pointer file:rounded-lg file:border file:border-solid file:border-slate-300 file:bg-white file:px-3.5 file:py-2 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-50;
+    @apply dark:file:border-slate-700 dark:file:bg-slate-900 dark:file:text-slate-200 dark:hover:file:bg-slate-800;
   }
 }
 
 @layer components {
   .btn {
-    @apply inline-flex cursor-pointer items-center justify-center gap-1 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-xs no-underline;
+    @apply inline-flex cursor-pointer items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-xs no-underline transition-colors;
     @apply hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600;
     @apply disabled:cursor-wait disabled:opacity-60;
+    @apply dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:focus-visible:outline-blue-400;
   }
   .btn-primary {
     @apply border-blue-600 bg-blue-600 text-white hover:bg-blue-700;
+    @apply dark:border-blue-500 dark:bg-blue-600 dark:text-white dark:hover:bg-blue-500;
   }
   .btn-danger {
     @apply border-red-200 text-red-700 hover:bg-red-50;
+    @apply dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950;
   }
   .btn-sm {
     @apply px-2.5 py-1 text-xs;
@@ -66,62 +93,81 @@
   /* The selected one of several, e.g. the period of a chart. */
   .btn-current {
     @apply border-slate-900 bg-slate-900 text-white hover:bg-slate-900;
+    @apply dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-100;
   }
 
   .card {
-    @apply rounded-lg border border-slate-200 bg-white p-6 shadow-xs;
+    @apply rounded-xl border border-slate-200 bg-white p-6 shadow-xs;
+    @apply dark:border-slate-800 dark:bg-slate-900 dark:shadow-none;
+  }
+
+  /* A link in the main menu; aria-current marks the section of the open page. */
+  .nav-link {
+    @apply rounded-md px-2 py-1 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900;
+    @apply dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white;
+    @apply aria-[current=page]:bg-slate-100 aria-[current=page]:text-slate-900;
+    @apply dark:aria-[current=page]:bg-slate-800 dark:aria-[current=page]:text-white;
   }
 
   .badge {
     @apply inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-slate-700;
+    @apply dark:bg-slate-800 dark:text-slate-300;
   }
   .badge-up {
-    @apply bg-green-100 text-green-800;
+    @apply bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300;
   }
   .badge-down {
-    @apply bg-red-100 text-red-800;
+    @apply bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300;
   }
   .badge-unknown {
-    @apply bg-slate-100 text-slate-700;
+    @apply bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300;
   }
   .badge-paused {
-    @apply bg-amber-100 text-amber-800;
+    @apply bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300;
   }
   .badge-maintenance {
-    @apply bg-blue-100 text-blue-800;
+    @apply bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300;
   }
 
   /* Django message levels: alert-success, alert-error, alert-info ... */
   .alert {
-    @apply rounded-md border border-slate-200 bg-white px-4 py-3 text-sm;
+    @apply rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm;
+    @apply dark:border-slate-800 dark:bg-slate-900;
   }
   .alert-success {
     @apply border-green-200 bg-green-50 text-green-900;
+    @apply dark:border-green-900 dark:bg-green-950 dark:text-green-200;
   }
   .alert-error {
     @apply border-red-200 bg-red-50 text-red-900;
+    @apply dark:border-red-900 dark:bg-red-950 dark:text-red-200;
   }
   .alert-info,
   .alert-warning {
     @apply border-amber-200 bg-amber-50 text-amber-900;
+    @apply dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200;
   }
   .alert-maintenance {
     @apply border-blue-200 bg-blue-50 text-blue-900;
+    @apply dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200;
   }
 
   /* relative: otherwise the sr-only headers are placed outside the scrolling box around the
      table and make the whole page as wide as the table. */
   .data-table {
-    @apply relative min-w-full divide-y divide-slate-200 text-sm;
+    @apply relative min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800;
   }
   .data-table th {
-    @apply px-4 py-2.5 text-left text-xs font-semibold tracking-wide whitespace-nowrap text-slate-500 uppercase;
+    @apply px-4 py-2.5 text-left text-xs font-semibold tracking-wide whitespace-nowrap text-slate-500 uppercase dark:text-slate-400;
   }
   .data-table td {
     @apply px-4 py-3 align-top;
   }
   .data-table tbody {
-    @apply divide-y divide-slate-100;
+    @apply divide-y divide-slate-100 dark:divide-slate-800;
+  }
+  .data-table tbody tr {
+    @apply transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50;
   }
 
   /* The headline of a status page: overall-{{ overall }}. */
@@ -129,28 +175,29 @@
     @apply rounded-lg border px-6 py-4 text-lg font-semibold;
   }
   .overall-up {
-    @apply border-green-200 bg-green-50 text-green-900;
+    @apply border-green-200 bg-green-50 text-green-900 dark:border-green-900 dark:bg-green-950 dark:text-green-200;
   }
   .overall-partial {
-    @apply border-amber-200 bg-amber-50 text-amber-900;
+    @apply border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200;
   }
   .overall-down {
-    @apply border-red-200 bg-red-50 text-red-900;
+    @apply border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-200;
   }
   .overall-unknown {
-    @apply border-slate-200 bg-white text-slate-700;
+    @apply border-slate-200 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300;
   }
   .overall-maintenance {
-    @apply border-blue-200 bg-blue-50 text-blue-900;
+    @apply border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200;
   }
 
   /* Charts are inline SVG without a viewBox: positions are in percent, text keeps its size. */
   .chart {
-    @apply block w-full touch-pan-y touch-pinch-zoom overflow-visible rounded-xs outline-offset-4 focus-visible:outline-2 focus-visible:outline-blue-600;
+    @apply block w-full touch-pan-y touch-pinch-zoom overflow-visible rounded-xs outline-offset-4 focus-visible:outline-2 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400;
   }
   /* Built by static/js/charts.js. */
   .chart-tip {
     @apply pointer-events-none absolute bottom-full z-10 mb-2 rounded-md bg-slate-900 px-2.5 py-1.5 text-xs whitespace-nowrap text-slate-300 shadow-lg;
+    @apply dark:bg-slate-700 dark:text-slate-200;
   }
   .chart-tip strong {
     @apply block text-sm font-semibold text-white;
@@ -167,31 +214,40 @@
     @apply fill-red-700;
   }
   .day-none {
-    @apply fill-slate-200;
+    @apply fill-slate-200 dark:fill-slate-700;
   }
   .is-active:is(.day-ok, .day-partial, .day-bad, .day-none) {
     @apply opacity-60;
   }
 
   .field-label {
-    @apply mb-1 block text-sm font-medium text-slate-700;
+    @apply mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300;
   }
   /* Django's CheckboxSelectMultiple: <div><div><label><input> text</label></div>...</div> */
   .checkbox-list > div {
     @apply max-h-60 space-y-1 overflow-y-auto;
   }
   .checkbox-list label {
-    @apply flex items-center gap-2 text-sm text-slate-700;
+    @apply flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300;
   }
   /* RadioSelect or CheckboxSelectMultiple with a few short choices: in one row. */
   .choice-row > div {
     @apply flex flex-wrap gap-x-5 gap-y-1;
   }
   .choice-row label {
-    @apply flex items-center gap-2 text-sm text-slate-700;
+    @apply flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300;
   }
   .has-error :is(input, select, textarea) {
     @apply border-red-500;
+  }
+
+  /* static/js/theme.js: the sun shows in the dark theme (switch to light), the moon in the
+     light one. */
+  .theme-icon-dark {
+    @apply dark:hidden;
+  }
+  .theme-icon-light {
+    @apply hidden dark:block;
   }
 }
 

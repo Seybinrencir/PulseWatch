@@ -7,13 +7,13 @@
 <section class="card mx-auto mt-8 max-w-2xl">
   <h1 class="text-xl font-bold">{% translate "API token" %}</h1>
   <p class="mt-3">{% blocktranslate with name=token.name %}The token “{{ name }}” works with your role until you delete it.{% endblocktranslate %}</p>
-  <p class="mt-1 text-sm text-slate-500">{% translate "Copy it now, because it is not shown again. If you lose it, delete it and create a new one." %}</p>
+  <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{% translate "Copy it now, because it is not shown again. If you lose it, delete it and create a new one." %}</p>
   <div class="mt-4 flex gap-2">
     <input type="text" id="api-token" class="font-mono" readonly value="{{ value }}" aria-label="{% translate 'API token' %}">
     <button type="button" hidden class="btn" data-copy="api-token" data-label-copied="{% translate 'Copied' %}">{% translate "Copy" %}</button>
   </div>
   <p class="mt-6 text-sm">{% translate "Programs send it in a header. For example:" %}</p>
-  <pre class="mt-2 overflow-x-auto rounded-md bg-slate-100 p-3 font-mono text-xs">curl -H "Authorization: Bearer $TOKEN" {{ api_url }}monitors/</pre>
+  <pre class="mt-2 overflow-x-auto rounded-md bg-slate-100 dark:bg-slate-800 p-3 font-mono text-xs">curl -H "Authorization: Bearer $TOKEN" {{ api_url }}monitors/</pre>
   <p class="mt-6"><a class="btn btn-primary" href="{% url 'account' %}">{% translate "Done" %}</a></p>
 </section>
 {% endblock %}

@@ -7,7 +7,7 @@
 <section class="card mx-auto mt-8 max-w-md">
   <h1 class="text-xl font-bold">{% translate "Delete status page" %}</h1>
   <p class="mt-3">{% blocktranslate with name=status_page.title %}Delete “{{ name }}”?{% endblocktranslate %}</p>
-  <p class="mt-1 text-sm text-slate-500">{% translate "Its link stops working. The monitors on it stay. This cannot be undone." %}</p>
+  <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{% translate "Its link stops working. The monitors on it stay. This cannot be undone." %}</p>
   <form method="post" class="mt-6 flex flex-wrap gap-2">
     {% csrf_token %}
     <button type="submit" class="btn btn-danger">{% translate "Delete" %}</button>

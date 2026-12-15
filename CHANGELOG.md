@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Dark theme. It follows the system setting until you choose one with the sun/moon button
+  in the header; the choice is kept in a cookie.
+
+### Changed
+
+- A calmer look: the header stays at the top, the menu marks the open section, and cards,
+  buttons and fields have softer corners.
+
 ## [1.0.0] - 2026-12-15
 
 ### Added

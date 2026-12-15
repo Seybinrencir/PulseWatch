@@ -4,7 +4,7 @@
 {% block title %}{% if status_page %}{% translate "Edit status page" %}{% else %}{% translate "Add status page" %}{% endif %} · PulseWatch{% endblock %}
 
 {% block content %}
-<p class="mb-3 text-sm"><a class="text-blue-600 hover:underline" href="{% url 'statuspages:list' %}">← {% translate "Status pages" %}</a></p>
+<p class="mb-3 text-sm"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="{% url 'statuspages:list' %}">← {% translate "Status pages" %}</a></p>
 <h1 class="mb-6 text-2xl font-bold">{% if status_page %}{% translate "Edit status page" %}{% else %}{% translate "Add status page" %}{% endif %}</h1>
 
 <form method="post" class="card max-w-2xl space-y-8" novalidate>
@@ -32,7 +32,7 @@
 {% if status_page and not form.initial.is_public %}
   <section class="card mt-6 max-w-2xl">
     <h2 class="text-base font-semibold">{% translate "Private link" %}</h2>
-    <p class="mt-1 text-sm text-slate-500">{% translate "The link is shown only once, when it is created. A new link replaces the old one: whoever uses the old one can no longer see the page." %}</p>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{% translate "The link is shown only once, when it is created. A new link replaces the old one: whoever uses the old one can no longer see the page." %}</p>
     <form method="post" action="{% url 'statuspages:new_link' status_page.pk %}" class="mt-4">
       {% csrf_token %}
       <button type="submit" class="btn">{% translate "Create a new link" %}</button>

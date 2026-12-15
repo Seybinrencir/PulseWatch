@@ -5,7 +5,7 @@
     {% for day in bar.days %}<rect class="day-{{ day.level }}" data-point data-x="{{ day.center }}" x="{{ day.left }}%" width="{{ bar.width }}%" height="100%" rx="1"><title>{{ day.title }}</title></rect>{% endfor %}
   </svg>
 </div>
-<div class="mt-1 flex justify-between text-xs text-slate-500">
+<div class="mt-1 flex justify-between text-xs text-slate-500 dark:text-slate-400">
   <span>{% blocktranslate count days=bar.days|length %}{{ days }} day ago{% plural %}{{ days }} days ago{% endblocktranslate %}</span>
   {% if show_uptime %}<span>{% if bar.uptime is None %}{% translate "No data" %}{% else %}{% blocktranslate with percent=bar.uptime|percent %}{{ percent }} uptime{% endblocktranslate %}{% endif %}</span>{% endif %}
   <span>{% translate "Today" %}</span>

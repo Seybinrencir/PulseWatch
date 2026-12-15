@@ -10,7 +10,7 @@
   </p>
 
   {% if services %}
-    <ul class="mt-6 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white shadow-xs">
+    <ul class="mt-6 divide-y divide-slate-200 dark:divide-slate-800 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
       {% for monitor, bar in services %}
         <li class="p-4 sm:px-6">
           <div class="mb-2 flex items-start justify-between gap-4">
@@ -26,15 +26,15 @@
     {% if maintenance %}
       <section class="mt-8" aria-labelledby="maintenance-title">
         <h2 id="maintenance-title" class="mb-3 text-lg font-semibold">{% translate "Maintenance" %}</h2>
-        <ul class="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white shadow-xs">
+        <ul class="divide-y divide-slate-200 dark:divide-slate-800 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
           {% for period, names in maintenance %}
             <li class="p-4 sm:px-6">
               <div class="flex items-start justify-between gap-4">
                 <h3 class="min-w-0 font-semibold break-words">{{ period.window.title }}</h3>
                 {% if period.starts_at <= now %}<span class="badge badge-maintenance">{% translate "Ongoing" %}</span>{% else %}<span class="badge">{% translate "Planned" %}</span>{% endif %}
               </div>
-              <p class="mt-1 text-sm text-slate-700">{{ period.span }}</p>
-              <p class="mt-1 text-xs text-slate-500">{% blocktranslate with names=names|join:", " %}Affects: {{ names }}{% endblocktranslate %}</p>
+              <p class="mt-1 text-sm text-slate-700 dark:text-slate-300">{{ period.span }}</p>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{% blocktranslate with names=names|join:", " %}Affects: {{ names }}{% endblocktranslate %}</p>
             </li>
           {% endfor %}
         </ul>
@@ -44,7 +44,7 @@
     <section class="mt-8" aria-labelledby="incidents-title">
       <h2 id="incidents-title" class="mb-3 text-lg font-semibold">{% translate "Incidents" %}</h2>
       {% if incidents %}
-        <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-xs">
+        <div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
           <table class="data-table">
             <thead>
               <tr>
@@ -67,13 +67,13 @@
           </table>
         </div>
       {% else %}
-        <p class="text-sm text-slate-500">{% blocktranslate count days=days %}No incidents in the last {{ days }} day.{% plural %}No incidents in the last {{ days }} days.{% endblocktranslate %}</p>
+        <p class="text-sm text-slate-500 dark:text-slate-400">{% blocktranslate count days=days %}No incidents in the last {{ days }} day.{% plural %}No incidents in the last {{ days }} days.{% endblocktranslate %}</p>
       {% endif %}
     </section>
   {% else %}
-    <p class="mt-6 text-sm text-slate-500">{% translate "There are no services on this page yet." %}</p>
+    <p class="mt-6 text-sm text-slate-500 dark:text-slate-400">{% translate "There are no services on this page yet." %}</p>
   {% endif %}
 
   {% get_current_timezone as TIME_ZONE %}
-  <p class="mt-8 text-xs text-slate-500">{% blocktranslate with time=now|date:"TIME_FORMAT" %}Updated at {{ time }}, then every minute. Times are in the {{ TIME_ZONE }} time zone.{% endblocktranslate %}</p>
+  <p class="mt-8 text-xs text-slate-500 dark:text-slate-400">{% blocktranslate with time=now|date:"TIME_FORMAT" %}Updated at {{ time }}, then every minute. Times are in the {{ TIME_ZONE }} time zone.{% endblocktranslate %}</p>
 </div>

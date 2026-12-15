@@ -1,5 +1,5 @@
 {% load i18n %}
-<ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500" aria-label="{% translate 'Uptime per day' %}">
+<ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400" aria-label="{% translate 'Uptime per day' %}">
   <li class="flex items-center gap-1.5"><svg class="size-2.5" aria-hidden="true"><rect class="day-ok" width="100%" height="100%" rx="2"/></svg>{% translate "No failed check" %}</li>
   <li class="flex items-center gap-1.5"><svg class="size-2.5" aria-hidden="true"><rect class="day-partial" width="100%" height="100%" rx="2"/></svg>{% translate "Some checks failed" %}</li>
   <li class="flex items-center gap-1.5"><svg class="size-2.5" aria-hidden="true"><rect class="day-bad" width="100%" height="100%" rx="2"/></svg>{% translate "Below 95%" %}</li>

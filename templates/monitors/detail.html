@@ -4,12 +4,12 @@
 {% block title %}{{ monitor.name }} · PulseWatch{% endblock %}
 
 {% block content %}
-<p class="mb-3 text-sm"><a class="text-blue-600 hover:underline" href="{% url 'home' %}">← {% translate "Dashboard" %}</a></p>
+<p class="mb-3 text-sm"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="{% url 'home' %}">← {% translate "Dashboard" %}</a></p>
 
 <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
   <div class="min-w-0">
     <h1 class="text-2xl font-bold">{{ monitor.name }}</h1>
-    <p class="mt-1 truncate text-sm text-slate-500">{% if monitor.is_http %}{{ monitor.method }} {% endif %}{{ monitor.target }}</p>
+    <p class="mt-1 truncate text-sm text-slate-500 dark:text-slate-400">{% if monitor.is_http %}{{ monitor.method }} {% endif %}{{ monitor.target }}</p>
   </div>
   {% if user.can_edit %}
     <div class="flex flex-wrap items-center gap-2">
@@ -43,25 +43,25 @@
         <div><dt class="{{ dt }}">{% translate "Expected status" %}</dt><dd class="{{ dd }}">{{ monitor.expected_status }}</dd></div>
       {% endif %}
       {% if monitor.type == "keyword" %}
-        <div><dt class="{{ dt }}">{% translate "Keyword" %}</dt><dd class="{{ dd }}"><code class="rounded bg-slate-100 px-1 py-0.5 font-mono text-xs">{{ monitor.keyword }}</code></dd></div>
+        <div><dt class="{{ dt }}">{% translate "Keyword" %}</dt><dd class="{{ dd }}"><code class="rounded bg-slate-100 dark:bg-slate-800 px-1 py-0.5 font-mono text-xs">{{ monitor.keyword }}</code></dd></div>
       {% endif %}
       {% if monitor.type == "ssl" %}
         <div><dt class="{{ dt }}">{% translate "Warn before expiry" %}</dt><dd class="{{ dd }}">{% blocktranslate count counter=monitor.cert_expiry_days %}{{ counter }} day{% plural %}{{ counter }} days{% endblocktranslate %}</dd></div>
       {% endif %}
       {% if monitor.type == "dns" %}
         <div><dt class="{{ dt }}">{% translate "Record type" %}</dt><dd class="{{ dd }}">{{ monitor.record_type }}</dd></div>
-        <div><dt class="{{ dt }}">{% translate "DNS server" %}</dt><dd class="{{ dd }}">{% if monitor.dns_server %}{{ monitor.dns_server }}{% else %}<span class="text-slate-400">{% translate "System default" %}</span>{% endif %}</dd></div>
-        <div class="col-span-2"><dt class="{{ dt }}">{% translate "Expected answer" %}</dt><dd class="{{ dd }} break-all">{% if monitor.expected_answer %}<code class="rounded bg-slate-100 px-1 py-0.5 font-mono text-xs">{{ monitor.expected_answer }}</code>{% else %}<span class="text-slate-400">{% translate "Any" %}</span>{% endif %}</dd></div>
+        <div><dt class="{{ dt }}">{% translate "DNS server" %}</dt><dd class="{{ dd }}">{% if monitor.dns_server %}{{ monitor.dns_server }}{% else %}<span class="text-slate-400 dark:text-slate-500">{% translate "System default" %}</span>{% endif %}</dd></div>
+        <div class="col-span-2"><dt class="{{ dt }}">{% translate "Expected answer" %}</dt><dd class="{{ dd }} break-all">{% if monitor.expected_answer %}<code class="rounded bg-slate-100 dark:bg-slate-800 px-1 py-0.5 font-mono text-xs">{{ monitor.expected_answer }}</code>{% else %}<span class="text-slate-400 dark:text-slate-500">{% translate "Any" %}</span>{% endif %}</dd></div>
       {% endif %}
       <div><dt class="{{ dt }}">{% translate "Interval" %}</dt><dd class="{{ dd }}">{% blocktranslate with seconds=monitor.interval_s %}{{ seconds }} s{% endblocktranslate %}</dd></div>
       <div><dt class="{{ dt }}">{% translate "Timeout" %}</dt><dd class="{{ dd }}">{% blocktranslate with seconds=monitor.timeout_s %}{{ seconds }} s{% endblocktranslate %}</dd></div>
       <div><dt class="{{ dt }}">{% translate "Down after" %}</dt><dd class="{{ dd }}">{% blocktranslate count counter=monitor.fail_threshold %}{{ counter }} failed check{% plural %}{{ counter }} failed checks{% endblocktranslate %}</dd></div>
       {% if monitor.is_http %}
-        <div><dt class="{{ dt }}">{% translate "Custom headers" %}</dt><dd class="{{ dd }}">{% if monitor.header_names %}{{ monitor.header_names|join:", " }}{% else %}<span class="text-slate-400">{% translate "None" %}</span>{% endif %}</dd></div>
+        <div><dt class="{{ dt }}">{% translate "Custom headers" %}</dt><dd class="{{ dd }}">{% if monitor.header_names %}{{ monitor.header_names|join:", " }}{% else %}<span class="text-slate-400 dark:text-slate-500">{% translate "None" %}</span>{% endif %}</dd></div>
       {% endif %}
-      <div><dt class="{{ dt }}">{% translate "Notifications" %}</dt><dd class="{{ dd }}">{% for channel in channels %}{{ channel.name }}{% if not channel.is_active %} {% translate "(off)" %}{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}<span class="text-slate-400">{% translate "None" %}</span>{% endfor %}</dd></div>
+      <div><dt class="{{ dt }}">{% translate "Notifications" %}</dt><dd class="{{ dd }}">{% for channel in channels %}{{ channel.name }}{% if not channel.is_active %} {% translate "(off)" %}{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}<span class="text-slate-400 dark:text-slate-500">{% translate "None" %}</span>{% endfor %}</dd></div>
       {% if maintenance %}
-        <div class="col-span-2 sm:col-span-4"><dt class="{{ dt }}">{% translate "Maintenance" %}</dt><dd class="{{ dd }}"><ul>{% for period in maintenance %}<li>{{ period.window.title }} <span class="text-slate-500">· {{ period.window.schedule }}</span></li>{% endfor %}</ul></dd></div>
+        <div class="col-span-2 sm:col-span-4"><dt class="{{ dt }}">{% translate "Maintenance" %}</dt><dd class="{{ dd }}"><ul>{% for period in maintenance %}<li>{{ period.window.title }} <span class="text-slate-500 dark:text-slate-400">· {{ period.window.schedule }}</span></li>{% endfor %}</ul></dd></div>
       {% endif %}
     {% endwith %}
   </dl>

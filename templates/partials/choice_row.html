@@ -2,6 +2,6 @@
 <fieldset class="choice-row{% if field.errors %} has-error{% endif %}"{% if field.help_text %} aria-describedby="{{ field.auto_id }}_helptext"{% endif %}>
   <legend class="field-label">{{ field.label }}</legend>
   {{ field }}
-  {% if field.help_text %}<p class="mt-1 text-xs text-slate-500" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
-  {% for error in field.errors %}<p class="mt-1 text-xs text-red-700" id="{{ field.auto_id }}_error">{{ error }}</p>{% endfor %}
+  {% if field.help_text %}<p class="mt-1 text-xs text-slate-500 dark:text-slate-400" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+  {% for error in field.errors %}<p class="mt-1 text-xs text-red-700 dark:text-red-400" id="{{ field.auto_id }}_error">{{ error }}</p>{% endfor %}
 </fieldset>

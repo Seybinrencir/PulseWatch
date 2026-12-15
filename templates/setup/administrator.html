@@ -3,7 +3,7 @@
 
 {% block step %}
 <h1 class="mt-1 text-2xl font-bold">{% translate "Welcome to PulseWatch" %}</h1>
-<p class="mt-2 text-sm text-slate-500">{% translate "Create the administrator account. You log in with it from now on." %}</p>
+<p class="mt-2 text-sm text-slate-500 dark:text-slate-400">{% translate "Create the administrator account. You log in with it from now on." %}</p>
 <form method="post" class="mt-6 space-y-4" novalidate>
   {% csrf_token %}
   {% if form.non_field_errors %}

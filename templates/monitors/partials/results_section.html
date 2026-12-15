@@ -5,31 +5,31 @@
   {% endif %}
   <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
     <div class="card p-4">
-      <div class="text-xs text-slate-500">{% translate "Status" %}</div>
+      <div class="text-xs text-slate-500 dark:text-slate-400">{% translate "Status" %}</div>
       <div class="mt-2">{% include "monitors/partials/state_badge.html" %}</div>
     </div>
     <div class="card p-4">
-      <div class="text-xs text-slate-500">{% translate "Uptime (24 h)" %}</div>
+      <div class="text-xs text-slate-500 dark:text-slate-400">{% translate "Uptime (24 h)" %}</div>
       <div class="mt-1 text-2xl font-bold">{{ stats.uptime|percent }}</div>
     </div>
     {% if monitor.type == "ssl" %}
       <div class="card p-4">
-        <div class="text-xs text-slate-500">{% translate "Certificate expires in" %}</div>
+        <div class="text-xs text-slate-500 dark:text-slate-400">{% translate "Certificate expires in" %}</div>
         {% if monitor.cert_expires_at %}
           <div class="mt-1 text-2xl font-bold">{% if monitor.cert_days_left < 0 %}{% translate "Expired" %}{% else %}{% blocktranslate count counter=monitor.cert_days_left %}{{ counter }} day{% plural %}{{ counter }} days{% endblocktranslate %}{% endif %}</div>
-          <div class="mt-1 text-xs text-slate-500">{{ monitor.cert_expires_at|date:"SHORT_DATE_FORMAT" }}</div>
+          <div class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ monitor.cert_expires_at|date:"SHORT_DATE_FORMAT" }}</div>
         {% else %}
           <div class="mt-1 text-2xl font-bold">—</div>
         {% endif %}
       </div>
     {% else %}
       <div class="card p-4">
-        <div class="text-xs text-slate-500">{% translate "Avg. response (24 h)" %}</div>
+        <div class="text-xs text-slate-500 dark:text-slate-400">{% translate "Avg. response (24 h)" %}</div>
         <div class="mt-1 text-2xl font-bold">{% if stats.avg_ms is not None %}{{ stats.avg_ms }} ms{% else %}—{% endif %}</div>
       </div>
     {% endif %}
     <div class="card p-4">
-      <div class="text-xs text-slate-500">{% translate "Checks (24 h)" %}</div>
+      <div class="text-xs text-slate-500 dark:text-slate-400">{% translate "Checks (24 h)" %}</div>
       <div class="mt-1 text-2xl font-bold">{{ stats.total }}</div>
     </div>
   </div>
@@ -39,7 +39,7 @@
 
   {% if incidents %}
     <h2 class="mt-8 mb-3 text-lg font-semibold">{% translate "Incidents" %}</h2>
-    <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-xs">
+    <div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
       <table class="data-table">
         <thead>
           <tr>
@@ -55,7 +55,7 @@
               <td class="whitespace-nowrap">{% include "monitors/partials/time.html" with value=incident.started_at %}</td>
               <td class="whitespace-nowrap">{% if incident.resolved_at %}{% include "monitors/partials/time.html" with value=incident.resolved_at %}{% else %}<span class="badge badge-down">{% translate "Ongoing" %}</span>{% endif %}</td>
               <td class="whitespace-nowrap">{% include "monitors/partials/incident_duration.html" %}</td>
-              <td><span class="badge{% if not incident.resolved_at %} badge-down{% endif %}">{{ incident.get_cause_display }}</span> <span class="text-xs text-slate-500">{{ incident.cause_detail }}</span></td>
+              <td><span class="badge{% if not incident.resolved_at %} badge-down{% endif %}">{{ incident.get_cause_display }}</span> <span class="text-xs text-slate-500 dark:text-slate-400">{{ incident.cause_detail }}</span></td>
             </tr>
           {% endfor %}
         </tbody>
@@ -65,7 +65,7 @@
 
   <h2 class="mt-8 mb-3 text-lg font-semibold">{% translate "Check history" %}</h2>
   {% if page.object_list %}
-    <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-xs">
+    <div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
       <table class="data-table">
         <thead>
           <tr>
@@ -83,7 +83,7 @@
               <td>{% if result.ok %}<span class="badge badge-up">{% translate "OK" %}</span>{% else %}<span class="badge badge-down">{{ result.get_error_type_display }}</span>{% endif %}</td>
               {% if monitor.is_http %}<td>{{ result.status_code|default_if_none:"—" }}</td>{% endif %}
               <td class="whitespace-nowrap">{% if result.response_ms is not None %}{{ result.response_ms }} ms{% else %}—{% endif %}</td>
-              <td class="text-xs text-slate-500">{{ result.error_detail }}</td>
+              <td class="text-xs text-slate-500 dark:text-slate-400">{{ result.error_detail }}</td>
             </tr>
           {% endfor %}
         </tbody>
@@ -96,7 +96,7 @@
              hx-get="{% url 'monitors:detail' monitor.pk %}?page={{ page.previous_page_number }}"
              hx-include="#chart-period" hx-target="#results-section" hx-swap="outerHTML">← {% translate "Newer" %}</a>
         {% endif %}
-        <span class="text-xs text-slate-500">{% blocktranslate with number=page.number total=page.paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}</span>
+        <span class="text-xs text-slate-500 dark:text-slate-400">{% blocktranslate with number=page.number total=page.paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}</span>
         {% if page.has_next %}
           <a class="btn btn-sm" href="?page={{ page.next_page_number }}&amp;period={{ chart.period }}"
              hx-get="{% url 'monitors:detail' monitor.pk %}?page={{ page.next_page_number }}"
@@ -105,6 +105,6 @@
       </nav>
     {% endif %}
   {% else %}
-    <p class="text-sm text-slate-500">{% if user.can_edit %}{% translate "No checks yet. Press “Check now” to run the first one." %}{% else %}{% translate "No checks yet." %}{% endif %}</p>
+    <p class="text-sm text-slate-500 dark:text-slate-400">{% if user.can_edit %}{% translate "No checks yet. Press “Check now” to run the first one." %}{% else %}{% translate "No checks yet." %}{% endif %}</p>
   {% endif %}
 </section>

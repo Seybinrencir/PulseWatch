@@ -9,7 +9,7 @@
   <a class="btn btn-primary" href="{% url 'users:create' %}">{% translate "Add user" %}</a>
 </div>
 
-<div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-xs">
+<div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
   <table class="data-table">
     <thead>
       <tr>
@@ -24,12 +24,12 @@
       {% for person in users %}
         <tr>
           <td>
-            <a class="font-semibold text-slate-900 hover:text-blue-600" href="{% url 'users:edit' person.pk %}">{{ person.username }}</a>
-            {% if person == user %}<span class="text-xs text-slate-500">{% translate "(you)" %}</span>{% endif %}
+            <a class="font-semibold text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400" href="{% url 'users:edit' person.pk %}">{{ person.username }}</a>
+            {% if person == user %}<span class="text-xs text-slate-500 dark:text-slate-400">{% translate "(you)" %}</span>{% endif %}
           </td>
           <td>{{ person.get_role_display }}</td>
           <td>{% if not person.is_active %}<span class="badge badge-paused">{% translate "Locked" %}</span>{% elif person.must_change_password %}<span class="badge">{% translate "Temporary password" %}</span>{% else %}<span class="badge badge-up">{% translate "Active" %}</span>{% endif %}</td>
-          <td class="whitespace-nowrap">{% if person.last_login %}{% include "monitors/partials/time.html" with value=person.last_login %}{% else %}<span class="text-slate-400">{% translate "Never" %}</span>{% endif %}</td>
+          <td class="whitespace-nowrap">{% if person.last_login %}{% include "monitors/partials/time.html" with value=person.last_login %}{% else %}<span class="text-slate-400 dark:text-slate-500">{% translate "Never" %}</span>{% endif %}</td>
           <td class="whitespace-nowrap">
             <div class="flex justify-end gap-2">
               <a class="btn btn-sm" href="{% url 'users:edit' person.pk %}">{% translate "Edit" %}</a>
