@@ -1,6 +1,6 @@
 [project]
 name = "pulsewatch"
-version = "0.2.0"
+version = "0.3.0"
 description = "Self-hosted uptime monitoring for websites, APIs and TCP services."
 readme = "README.md"
 license = "MIT"

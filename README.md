@@ -5,7 +5,7 @@
 
 **Self-hosted uptime monitoring.** PulseWatch checks your websites, APIs, TCP services and SSL certificates at regular intervals and notifies you by email, webhook, Telegram, Discord or Slack when something goes down. It runs on your own server with a single `docker compose up -d`, and your data never leaves it.
 
-> **Status:** v0.2. Monitoring, notifications and status pages work; expect changes before v1.0. See the [roadmap](#roadmap).
+> **Status:** v0.3. Monitoring, notifications, status pages, user roles and the API work; expect changes before v1.0. See the [roadmap](#roadmap).
 
 ## Features
 
@@ -388,7 +388,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Architectu
 | v0.1-beta | Background checks (Celery), incidents, dashboard *(done)* |
 | v0.1.0 | Email, webhook and Telegram notifications, data retention, published image *(done)* |
 | v0.2 | TCP and SSL expiry checks, Discord/Slack, charts, status pages, first-run wizard *(done)* |
-| v0.3 | Multiple users and roles, REST API, monitors as YAML, Prometheus `/metrics` |
+| v0.3 | Multiple users and roles, REST API, monitors as YAML, Prometheus `/metrics` *(done)* |
+| v1.0 | Maintenance windows, DNS monitoring, a stable API |
 
 ## License
 
