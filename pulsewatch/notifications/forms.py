@@ -46,15 +46,15 @@ class ChannelForm(forms.ModelForm):  # type: ignore[type-arg]
         fields = ["name", "language", "is_active"]
         labels = {"is_active": _("Send notifications to this channel")}
 
-    def __init__(self, *args: Any, owner: User, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, user: User, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        self.instance.owner = owner
         self.instance.kind = self.kind
         self.fields["name"].widget.attrs["autofocus"] = True
-        monitors = Monitor.objects.filter(owner=owner).defer("headers").order_by("name")
+        monitors = Monitor.objects.defer("headers").order_by("name")
         self.fields["monitors"].queryset = monitors  # type: ignore[attr-defined]
         if self.instance.pk is None:
-            self.initial["language"] = owner.language
+            self.instance.owner = user
+            self.initial["language"] = user.language
             self.initial["monitors"] = monitors  # a new channel covers everything
         else:
             self.initial["monitors"] = self.instance.monitors.defer("headers")

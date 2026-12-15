@@ -6,6 +6,32 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Users and roles. Viewers see everything but cannot change anything, editors manage the
+  monitors, channels and status pages, and administrators also manage the users.
+- A page on which administrators add users, change their role, lock them out, replace a
+  forgotten password or delete them. New users get a temporary password and choose their own
+  at the first login.
+- An account page with your role, language and password. Click your name in the top bar.
+
+### Changed
+
+- All users now share the monitors, channels and status pages; before, everyone saw only
+  their own. Private status pages open without the link for everyone who is logged in.
+- Superusers become administrators and all other users editors, so they keep what they could
+  do. If you have more than one user, check the roles after the update.
+- Deleting a user keeps the monitors, channels and status pages they have added. Before, these
+  were deleted as well.
+- Users are no longer part of the Django admin (`/admin/`), which is now open to
+  administrators only.
+
+### Fixed
+
+- When a session has ended, a page that is still open now leads to the login. Before, the
+  login page appeared inside the dashboard.
+- On phones, wide tables no longer stretch the whole page.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added

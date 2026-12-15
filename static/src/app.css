@@ -26,6 +26,7 @@
   textarea {
     @apply block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs placeholder:text-slate-400;
     @apply focus:border-blue-500 focus:outline-2 focus:outline-blue-500/30;
+    @apply disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 disabled:shadow-none;
   }
   textarea {
     @apply font-mono;
@@ -90,8 +91,10 @@
     @apply border-amber-200 bg-amber-50 text-amber-900;
   }
 
+  /* relative: otherwise the sr-only headers are placed outside the scrolling box around the
+     table and make the whole page as wide as the table. */
   .data-table {
-    @apply min-w-full divide-y divide-slate-200 text-sm;
+    @apply relative min-w-full divide-y divide-slate-200 text-sm;
   }
   .data-table th {
     @apply px-4 py-2.5 text-left text-xs font-semibold tracking-wide whitespace-nowrap text-slate-500 uppercase;

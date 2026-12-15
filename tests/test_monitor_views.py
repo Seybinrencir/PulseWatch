@@ -1,4 +1,6 @@
-"""Monitor screens: CRUD, ownership, "Check now", pause/resume, history, i18n.
+"""Monitor screens: CRUD, "Check now", pause/resume, history, i18n.
+
+Who may open them is in test_roles.py.
 
 `run_check` is replaced by a fake: these tests never touch the network.
 """
@@ -18,11 +20,6 @@ from pulsewatch.monitors.models import Monitor
 pytestmark = pytest.mark.django_db
 
 HTMX = {"HX-Request": "true"}
-
-
-@pytest.fixture
-def other_user(django_user_model):
-    return django_user_model.objects.create_user(username="mallory", password="x-pass-123")
 
 
 @pytest.fixture
@@ -72,48 +69,29 @@ def form_data(**overrides):
     return data
 
 
-# --- Access ------------------------------------------------------------------------
+# --- Shared by all users -------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "name", ["monitors:detail", "monitors:edit", "monitors:delete", "monitors:check"]
-)
-def test_login_required(client, monitor, name):
-    response = client.get(reverse(name, args=[monitor.pk]))
+def test_everyone_sees_the_monitors_and_incidents_of_others(client, monitor, make_user):
+    incident = open_incident(monitor)
+    client.force_login(make_user("bob", "viewer"))
 
-    assert response.status_code == 302
-    assert response.url.startswith("/login/")
+    response = client.get("/")
 
-
-@pytest.mark.parametrize(
-    ("name", "method"),
-    [
-        ("monitors:detail", "get"),
-        ("monitors:edit", "get"),
-        ("monitors:edit", "post"),
-        ("monitors:delete", "get"),
-        ("monitors:delete", "post"),
-        ("monitors:check", "post"),
-        ("monitors:toggle_pause", "post"),
-    ],
-)
-def test_other_users_monitors_are_invisible(client, other_user, monitor, fake_check, name, method):
-    client.force_login(other_user)
-
-    response = getattr(client, method)(reverse(name, args=[monitor.pk]))
-
-    assert response.status_code == 404
-    assert Monitor.objects.filter(pk=monitor.pk, is_active=True).exists()
-    assert fake_check == []
+    assert response.context["monitors"] == [monitor]
+    assert list(response.context["open_incidents"]) == [incident]
+    assert client.get(reverse("monitors:detail", args=[monitor.pk])).status_code == 200
 
 
-def test_list_shows_only_own_monitors(logged_in, monitor, other_user):
-    Monitor.objects.create(owner=other_user, name="Not yours", url="https://example.org/")
+def test_editing_the_monitor_of_another_user_does_not_take_it_over(
+    client, user, monitor, make_user
+):
+    client.force_login(make_user("bob", "editor"))
 
-    content = logged_in.get("/").content.decode()
+    client.post(reverse("monitors:edit", args=[monitor.pk]), form_data(name="Renamed"))
 
-    assert "Example" in content
-    assert "Not yours" not in content
+    monitor.refresh_from_db()
+    assert (monitor.name, monitor.owner) == ("Renamed", user)
 
 
 def test_state_changing_views_reject_get(logged_in, monitor, fake_check):
@@ -587,12 +565,10 @@ def test_dashboard_counts_states(logged_in, user):
     assert response.context["counts"] == {"up": 2, "down": 1, "unknown": 1, "paused": 1}
 
 
-def test_dashboard_shows_open_and_recent_incidents(logged_in, monitor, user, other_user):
+def test_dashboard_shows_open_and_recent_incidents(logged_in, monitor):
     Monitor.objects.filter(pk=monitor.pk).update(state="down")
     current = open_incident(monitor)
     past = open_incident(monitor, minutes_ago=90, resolved_at=timezone.now() - timedelta(hours=1))
-    foreign = Monitor.objects.create(owner=other_user, name="Theirs", url="https://x.example/")
-    open_incident(foreign)
 
     response = logged_in.get(reverse("home"))
 
@@ -602,7 +578,6 @@ def test_dashboard_shows_open_and_recent_incidents(logged_in, monitor, user, oth
     assert "Open incidents" in content
     assert "Recent incidents" in content
     assert "(ongoing)" in content
-    assert "Theirs" not in content
 
 
 def test_dashboard_without_incidents_hides_the_sections(logged_in, monitor):

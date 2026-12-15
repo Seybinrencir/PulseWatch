@@ -1,4 +1,7 @@
-"""Status pages: who may see them, what they show, and the screens to manage them."""
+"""Status pages: who may see them, what they show, and the screens to manage them.
+
+Who may open those screens is in test_roles.py.
+"""
 
 from datetime import timedelta
 
@@ -16,11 +19,6 @@ pytestmark = pytest.mark.django_db
 
 HTMX = {"HX-Request": "true"}
 URL = "/status/shop/"
-
-
-@pytest.fixture
-def other_user(django_user_model):
-    return django_user_model.objects.create_user(username="mallory", password="x-pass-123")
 
 
 @pytest.fixture
@@ -45,7 +43,7 @@ def make_page(user):
 
 @pytest.fixture
 def manager(client, user):
-    """A second browser, in which the owner is logged in."""
+    """A second browser, in which an editor is logged in."""
     browser = type(client)()
     browser.force_login(user)
     return browser
@@ -98,27 +96,27 @@ def test_a_public_page_needs_no_login(client, make_page, make_monitor):
     assert not Session.objects.exists()
 
 
-def test_a_private_page_tells_strangers_nothing(client, make_page, make_monitor, other_user):
+def test_a_private_page_tells_strangers_nothing(client, make_page, make_monitor):
     make_page(make_monitor(), is_public=False)
 
-    anonymous = client.get(URL)
-    client.force_login(other_user)
-    logged_in = client.get(URL)
+    response = client.get(URL)
 
-    for response in (anonymous, logged_in):
-        assert response.status_code == 403
-        assert "Private status page" in content_of(response)
-        assert "Our services" not in content_of(response)
-        assert "Web shop" not in content_of(response)
+    assert response.status_code == 403
+    assert "Private status page" in content_of(response)
+    assert "Our services" not in content_of(response)
+    assert "Web shop" not in content_of(response)
 
 
-def test_the_owner_always_sees_the_page(manager, make_page):
+@pytest.mark.parametrize("role", ["viewer", "editor"])
+def test_every_user_sees_a_private_page(client, make_page, make_user, role):
     page = make_page(is_public=False)
+    client.force_login(make_user("bob", role))
 
-    content = content_of(manager.get(URL))
+    content = content_of(client.get(URL))
 
     assert "Our services" in content
-    assert reverse("statuspages:edit", args=[page.pk]) in content
+    edit_link = reverse("statuspages:edit", args=[page.pk])
+    assert (edit_link in content) == (role == "editor")
 
 
 def test_unknown_page(client):
@@ -352,23 +350,15 @@ def test_page_in_turkish(client, make_page, make_monitor):
 # --- Managing the pages ----------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("name", ["list", "create", "edit", "delete", "new_link"])
-def test_management_needs_a_login(client, make_page, name):
+def test_editing_the_page_of_another_user_does_not_take_it_over(client, user, make_page, make_user):
     page = make_page()
-    url = reverse(f"statuspages:{name}", args=[] if name in ("list", "create") else [page.pk])
+    client.force_login(make_user("bob", "editor"))
 
-    assert client.get(url).url.startswith("/login/")
-    assert client.post(url).url.startswith("/login/")
+    assert "Our services" in content_of(client.get(reverse("statuspages:list")))
+    save_page(client, page, title="Renamed")
 
-
-@pytest.mark.parametrize("name", ["edit", "delete", "new_link"])
-def test_other_users_pages_are_invisible(client, make_page, other_user, name):
-    page = make_page()
-    client.force_login(other_user)
-
-    assert client.post(reverse(f"statuspages:{name}", args=[page.pk])).status_code == 404
-    assert StatusPage.objects.get().access_token_hash == ""
-    assert "Our services" not in content_of(client.get(reverse("statuspages:list")))
+    page.refresh_from_db()
+    assert (page.title, page.owner) == ("Renamed", user)
 
 
 def test_create_a_public_page(manager, user, make_monitor):
@@ -411,17 +401,18 @@ def test_invalid_input_is_rejected(manager, make_page, overrides, field):
     assert StatusPage.objects.count() == 1
 
 
-def test_only_own_monitors_without_certificates_can_be_chosen(manager, make_monitor, other_user):
-    foreign = make_monitor("Foreign", owner=other_user)
+def test_all_monitors_except_certificates_can_be_chosen(manager, make_monitor, make_user):
+    other = make_monitor("Of Bob", owner=make_user("bob", "editor"))
     certificate = make_monitor("Certificate", type="ssl", url="", host="example.com")
 
     form = content_of(manager.get(reverse("statuspages:create")))
     assert "http://testserver/status/" in form
-    assert "Foreign" not in form
+    assert "Of Bob" in form
     assert "Certificate" not in form
-    for monitor in (foreign, certificate):
-        response = save_page(manager, monitors=[monitor.pk])
-        assert "monitors" in response.context["form"].errors
+
+    response = save_page(manager, monitors=[certificate.pk])
+    assert "monitors" in response.context["form"].errors
+    assert save_page(manager, monitors=[other.pk]).status_code == 302
 
 
 def test_edit_a_page(manager, make_page, make_monitor):

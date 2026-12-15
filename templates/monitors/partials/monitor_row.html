@@ -13,16 +13,18 @@
   </td>
   <td class="whitespace-nowrap">{% if monitor.last_result.response_ms is not None %}{{ monitor.last_result.response_ms }} ms{% else %}<span class="text-slate-400">—</span>{% endif %}</td>
   <td class="whitespace-nowrap">{% blocktranslate with seconds=monitor.interval_s %}{{ seconds }} s{% endblocktranslate %}</td>
-  <td class="text-right whitespace-nowrap">
-    <form method="post" action="{% url 'monitors:check' monitor.pk %}"
-          hx-post="{% url 'monitors:check' monitor.pk %}" hx-target="closest tr" hx-swap="outerHTML"
-          hx-disabled-elt="find button">
-      {% csrf_token %}
-      <input type="hidden" name="from" value="list">
-      <input type="hidden" name="next" value="{% url 'home' %}">
-      <button type="submit" class="btn btn-sm">
-        {% translate "Check now" %}<span class="htmx-indicator" aria-hidden="true"> …</span>
-      </button>
-    </form>
-  </td>
+  {% if user.can_edit %}
+    <td class="text-right whitespace-nowrap">
+      <form method="post" action="{% url 'monitors:check' monitor.pk %}"
+            hx-post="{% url 'monitors:check' monitor.pk %}" hx-target="closest tr" hx-swap="outerHTML"
+            hx-disabled-elt="find button">
+        {% csrf_token %}
+        <input type="hidden" name="from" value="list">
+        <input type="hidden" name="next" value="{% url 'home' %}">
+        <button type="submit" class="btn btn-sm">
+          {% translate "Check now" %}<span class="htmx-indicator" aria-hidden="true"> …</span>
+        </button>
+      </form>
+    </td>
+  {% endif %}
 </tr>

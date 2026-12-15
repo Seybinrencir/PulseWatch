@@ -102,6 +102,6 @@
       </nav>
     {% endif %}
   {% else %}
-    <p class="text-sm text-slate-500">{% translate "No checks yet. Press “Check now” to run the first one." %}</p>
+    <p class="text-sm text-slate-500">{% if user.can_edit %}{% translate "No checks yet. Press “Check now” to run the first one." %}{% else %}{% translate "No checks yet." %}{% endif %}</p>
   {% endif %}
 </section>

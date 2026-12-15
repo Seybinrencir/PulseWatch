@@ -66,11 +66,14 @@ MIDDLEWARE = [
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
+    # Before everything that can turn a request away.
+    "pulsewatch.core.middleware.HtmxReloadMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     # Must run after AuthenticationMiddleware: a saved user preference beats the
     # cookie and Accept-Language header that LocaleMiddleware looked at.
     "pulsewatch.accounts.middleware.UserLanguageMiddleware",
+    "pulsewatch.accounts.middleware.TemporaryPasswordMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]

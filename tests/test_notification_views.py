@@ -1,4 +1,7 @@
-"""Notification channel screens: CRUD, ownership, secrets, test button, monitor links."""
+"""Notification channel screens: CRUD, secrets, test button, monitor links.
+
+Who may open them is in test_roles.py.
+"""
 
 import pytest
 from django.urls import reverse
@@ -14,11 +17,6 @@ from tests.test_monitor_views import form_data as monitor_form_data
 pytestmark = pytest.mark.django_db
 
 LIST = "/notifications/"
-
-
-@pytest.fixture
-def other_user(django_user_model):
-    return django_user_model.objects.create_user(username="mallory", password="x-pass-123")
 
 
 @pytest.fixture
@@ -44,33 +42,33 @@ def telegram_data(**overrides):
     return data
 
 
-# --- Access ------------------------------------------------------------------------
+# --- Shared by all users -------------------------------------------------------------
 
 
-@pytest.mark.parametrize("path", ["", "new/telegram/"])
-def test_login_required(client, path):
-    response = client.get(LIST + path)
-
-    assert response.status_code == 302
-    assert response.url.startswith("/login/")
-
-
-@pytest.mark.parametrize(
-    ("name", "method"),
-    [("edit", "get"), ("edit", "post"), ("delete", "get"), ("delete", "post"), ("test", "post")],
-)
-def test_other_users_channels_are_invisible(
-    client, other_user, make_channel, telegram_api, name, method
+def test_editing_the_channel_of_another_user_does_not_take_it_over(
+    client, user, make_channel, make_user
 ):
     channel = make_channel()
-    client.force_login(other_user)
+    client.force_login(make_user("bob", "editor"))
 
-    response = getattr(client, method)(reverse(f"notifications:{name}", args=[channel.pk]))
+    client.post(reverse("notifications:edit", args=[channel.pk]), telegram_data(bot_token=""))
 
-    assert response.status_code == 404
-    assert NotificationChannel.objects.filter(pk=channel.pk).exists()
-    assert not telegram_api.called
-    assert channel.name not in client.get(LIST).content.decode()
+    channel.refresh_from_db()
+    assert (channel.name, channel.owner) == ("Ops chat", user)
+    assert channel.config["bot_token"] == BOT_TOKEN
+
+
+def test_viewers_see_the_channels_but_not_where_they_lead(client, make_channel, make_user):
+    make_channel("email", name="Mail")
+    make_channel("telegram", name="Chat")
+    make_channel("webhook", name="Hook")
+    client.force_login(make_user("bob", "viewer"))
+
+    content = client.get(LIST).content.decode()
+
+    assert [name for name in ("Mail", "Chat", "Hook") if name not in content] == []
+    targets = ["ops@", "-100123", BOT_TOKEN, "hooks.example", "/in"]
+    assert [text for text in targets if text in content] == []
 
 
 def test_unknown_kind_is_404(logged_in):
@@ -231,15 +229,15 @@ def test_webhook_secret_can_be_removed(logged_in, make_channel):
     assert channel.config == {"url": config["url"]}
 
 
-def test_other_users_monitors_cannot_be_linked(logged_in, other_user):
-    foreign = Monitor.objects.create(owner=other_user, name="Theirs", url="https://example.org/")
+def test_a_new_channel_covers_the_monitors_of_all_users(logged_in, monitor, make_user):
+    bob = make_user("bob", "editor")
+    other = Monitor.objects.create(owner=bob, name="Of Bob", url="https://example.org/")
 
-    page = logged_in.get(LIST + "new/telegram/").content.decode()
-    response = logged_in.post(LIST + "new/telegram/", telegram_data(monitors=[foreign.pk]))
+    form = logged_in.get(LIST + "new/telegram/").context["form"]
+    logged_in.post(LIST + "new/telegram/", telegram_data(monitors=[other.pk]))
 
-    assert "Theirs" not in page
-    assert response.status_code == 200
-    assert not NotificationChannel.objects.exists()
+    assert list(form.initial["monitors"]) == [monitor, other]
+    assert list(NotificationChannel.objects.get().monitors.all()) == [other]
 
 
 def test_delete(logged_in, make_channel):
@@ -335,10 +333,20 @@ def test_monitor_form_saves_channels(logged_in, make_channel, monitor):
     assert not created.channels.exists()
 
 
-def test_monitor_form_rejects_other_users_channels(logged_in, make_channel, other_user):
-    foreign = make_channel(owner=other_user)
+def test_the_edit_form_preselects_only_the_channels_of_the_monitor(
+    logged_in, monitor, make_channel
+):
+    linked = make_channel(name="Linked", monitors=[monitor])
+    make_channel(name="Not linked")
 
-    response = logged_in.post(reverse("monitors:create"), monitor_form_data(channels=[foreign.pk]))
+    form = logged_in.get(reverse("monitors:edit", args=[monitor.pk])).context["form"]
 
-    assert response.status_code == 200
-    assert not Monitor.objects.exists()
+    assert list(form.initial["channels"]) == [linked]
+
+
+def test_a_monitor_can_use_the_channels_of_other_users(logged_in, make_channel, make_user):
+    channel = make_channel(owner=make_user("bob", "editor"))
+
+    logged_in.post(reverse("monitors:create"), monitor_form_data(channels=[channel.pk]))
+
+    assert list(Monitor.objects.get().channels.all()) == [channel]

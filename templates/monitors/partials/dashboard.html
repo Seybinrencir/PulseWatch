@@ -59,7 +59,7 @@
           <th>{% translate "Last check" %}</th>
           <th>{% translate "Response" %}</th>
           <th>{% translate "Interval" %}</th>
-          <th><span class="sr-only">{% translate "Actions" %}</span></th>
+          {% if user.can_edit %}<th><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
         </tr>
       </thead>
       <tbody>
@@ -100,8 +100,10 @@
 {% else %}
   <div class="card text-center">
     <p class="font-medium">{% translate "No monitors yet." %}</p>
-    <p class="mt-1 text-sm text-slate-500">{% translate "Add a website or API and PulseWatch checks it for you." %}</p>
-    <a class="btn btn-primary mt-4" href="{% url 'monitors:create' %}">{% translate "Add your first monitor" %}</a>
+    {% if user.can_edit %}
+      <p class="mt-1 text-sm text-slate-500">{% translate "Add a website or API and PulseWatch checks it for you." %}</p>
+      <a class="btn btn-primary mt-4" href="{% url 'monitors:create' %}">{% translate "Add your first monitor" %}</a>
+    {% endif %}
   </div>
 {% endif %}
 </div>

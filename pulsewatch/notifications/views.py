@@ -1,4 +1,4 @@
-"""Notification channel screens, scoped to the logged-in user like the monitor screens."""
+"""Notification channel screens. All users see all channels, like the monitors."""
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -8,6 +8,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods, require_POST
 
+from pulsewatch.accounts.permissions import editor_required
+
 from . import outbox
 from .channels import SendError
 from .forms import CHANNEL_FORMS
@@ -16,23 +18,21 @@ from .models import NotificationChannel, NotificationDelivery
 RECENT_DELIVERIES = 20
 
 
-def _owned(request: HttpRequest, pk: int) -> NotificationChannel:
+def _get_channel(pk: int) -> NotificationChannel:
     # `config` is decrypted only where it is needed.
-    channels = NotificationChannel.objects.defer("config")
-    return get_object_or_404(channels, pk=pk, owner_id=request.user.pk)
+    return get_object_or_404(NotificationChannel.objects.defer("config"), pk=pk)
 
 
 @login_required
 def channel_list(request: HttpRequest) -> HttpResponse:
+    """Never shows what is in `config`, because viewers see this page too."""
     channels = (
-        NotificationChannel.objects.filter(owner_id=request.user.pk)
-        .defer("config")
+        NotificationChannel.objects.defer("config")
         .annotate(monitor_count=Count("monitors"))
         .order_by("name")
     )
     deliveries = (
-        NotificationDelivery.objects.filter(channel__owner_id=request.user.pk)
-        .select_related("channel", "incident__monitor")
+        NotificationDelivery.objects.select_related("channel", "incident__monitor")
         .defer("channel__config", "incident__monitor__headers")
         .order_by("-created_at", "-id")[:RECENT_DELIVERIES]
     )
@@ -44,13 +44,13 @@ def channel_list(request: HttpRequest) -> HttpResponse:
     return render(request, "notifications/list.html", context)
 
 
-@login_required
+@editor_required
 @require_http_methods(["GET", "POST"])
 def channel_create(request: HttpRequest, kind: str) -> HttpResponse:
     form_class = CHANNEL_FORMS.get(kind)
     if form_class is None:
         raise Http404
-    form = form_class(request.POST or None, owner=request.user)  # type: ignore[arg-type]
+    form = form_class(request.POST or None, user=request.user)  # type: ignore[arg-type]
     if request.method == "POST" and form.is_valid():
         channel = form.save()
         messages.success(
@@ -62,12 +62,12 @@ def channel_create(request: HttpRequest, kind: str) -> HttpResponse:
     return render(request, "notifications/form.html", {"form": form, "channel": None})
 
 
-@login_required
+@editor_required
 @require_http_methods(["GET", "POST"])
 def channel_edit(request: HttpRequest, pk: int) -> HttpResponse:
-    channel = _owned(request, pk)
+    channel = _get_channel(pk)
     form_class = CHANNEL_FORMS[channel.kind]
-    form = form_class(request.POST or None, instance=channel, owner=request.user)  # type: ignore[arg-type]
+    form = form_class(request.POST or None, instance=channel, user=request.user)  # type: ignore[arg-type]
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, _("Channel “%(name)s” saved.") % {"name": channel.name})
@@ -75,10 +75,10 @@ def channel_edit(request: HttpRequest, pk: int) -> HttpResponse:
     return render(request, "notifications/form.html", {"form": form, "channel": channel})
 
 
-@login_required
+@editor_required
 @require_http_methods(["GET", "POST"])
 def channel_delete(request: HttpRequest, pk: int) -> HttpResponse:
-    channel = _owned(request, pk)
+    channel = _get_channel(pk)
     if request.method == "POST":
         name = channel.name
         channel.delete()
@@ -87,11 +87,11 @@ def channel_delete(request: HttpRequest, pk: int) -> HttpResponse:
     return render(request, "notifications/confirm_delete.html", {"channel": channel})
 
 
-@login_required
+@editor_required
 @require_POST
 def channel_test(request: HttpRequest, pk: int) -> HttpResponse:
     """Send a test message within the request, so its result can be shown right away."""
-    channel = _owned(request, pk)
+    channel = _get_channel(pk)
     try:
         outbox.send_test(channel)
     except SendError as exc:

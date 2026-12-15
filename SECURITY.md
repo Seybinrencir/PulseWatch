@@ -17,13 +17,14 @@ Only the latest release gets security fixes.
 - **Requests to internal addresses (SSRF).** Checks and notifications never reach loopback, link-local or cloud metadata addresses. Private networks are blocked unless you allow them in `.env`. Each redirect of a check is verified again; notifications do not follow redirects.
 - **Leaked database.** Custom monitor headers and channel settings (bot tokens, webhook URLs and secrets) are encrypted with `FERNET_KEY`. Passwords are stored as hashes.
 - **Password guessing.** After 5 failed logins for a username from one address, further attempts are refused for 5 minutes.
+- **Too many rights.** Viewers cannot change anything, and only administrators manage users. A locked user or one with a new password is logged out everywhere. Temporary passwords are shown once and have to be replaced at the first login.
 - **Script injection.** A strict Content-Security-Policy allows no inline scripts and no other hosts.
-- **Talkative status pages.** Visitors see the names, states and times of the monitors you choose, never URLs, hosts or error details. A private page opens only with its link. The link's token is stored as a hash, and it is sent so that it does not appear in access logs.
+- **Talkative status pages.** Visitors see the names, states and times of the monitors you choose, never URLs, hosts or error details. A private page opens only with its link or for logged-in users. The link's token is stored as a hash, and it is sent so that it does not appear in access logs.
 
 ## What you need to take care of
 
 - Create the administrator account right after the first start. Until then, whoever opens PulseWatch first can do it.
 - Keep `.env` private and back it up separately from the database. Without `FERNET_KEY`, the encrypted settings cannot be recovered.
 - Use HTTPS if PulseWatch is reachable from the internet: put a reverse proxy in front of it and set `SECURE_COOKIES=true`, `CSRF_TRUSTED_ORIGINS` and `TRUSTED_PROXY_COUNT` in `.env`.
-- Everyone who can log in can make the server send requests. Only give accounts to people you trust, especially with `PULSEWATCH_ALLOW_PRIVATE_TARGETS=true`.
+- Give the roles editor and administrator only to people you trust, especially with `PULSEWATCH_ALLOW_PRIVATE_TARGETS=true`. They can make the server send requests, and by changing the address of a monitor they can send its saved custom headers to a server of their own. Viewers cannot do that, but they see the whole address of every monitor, so put passwords and tokens into custom headers instead.
 - Install updates: `docker compose pull && docker compose up -d`.

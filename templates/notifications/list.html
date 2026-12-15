@@ -6,12 +6,14 @@
 {% block content %}
 <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
   <h1 class="text-2xl font-bold">{% translate "Notifications" %}</h1>
-  <div class="flex flex-wrap items-center gap-2">
-    <span class="text-sm text-slate-500">{% translate "Add channel:" %}</span>
-    {% for kind, label in kinds %}
-      <a class="btn" href="{% url 'notifications:create' kind %}">+ {{ label }}</a>
-    {% endfor %}
-  </div>
+  {% if user.can_edit %}
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="text-sm text-slate-500">{% translate "Add channel:" %}</span>
+      {% for kind, label in kinds %}
+        <a class="btn" href="{% url 'notifications:create' kind %}">+ {{ label }}</a>
+      {% endfor %}
+    </div>
+  {% endif %}
 </div>
 
 <div id="test-result" class="mb-6 empty:hidden" aria-live="polite"></div>
@@ -25,31 +27,33 @@
           <th>{% translate "Status" %}</th>
           <th>{% translate "Language" %}</th>
           <th>{% translate "Monitors" %}</th>
-          <th><span class="sr-only">{% translate "Actions" %}</span></th>
+          {% if user.can_edit %}<th><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
         </tr>
       </thead>
       <tbody>
         {% for channel in channels %}
           <tr>
             <td>
-              <a class="font-semibold text-slate-900 hover:text-blue-600" href="{% url 'notifications:edit' channel.pk %}">{{ channel.name }}</a>
+              {% if user.can_edit %}<a class="font-semibold text-slate-900 hover:text-blue-600" href="{% url 'notifications:edit' channel.pk %}">{{ channel.name }}</a>{% else %}<span class="font-semibold">{{ channel.name }}</span>{% endif %}
               <div class="text-xs text-slate-500">{{ channel.get_kind_display }}</div>
             </td>
             <td>{% if channel.is_active %}<span class="badge badge-up">{% translate "On" %}</span>{% else %}<span class="badge badge-paused">{% translate "Off" %}</span>{% endif %}</td>
             <td>{{ channel.get_language_display }}</td>
             <td>{{ channel.monitor_count }}</td>
-            <td class="whitespace-nowrap">
-              <div class="flex justify-end gap-2">
-                <form method="post" action="{% url 'notifications:test' channel.pk %}"
-                      hx-post="{% url 'notifications:test' channel.pk %}" hx-target="#test-result" hx-swap="innerHTML"
-                      hx-disabled-elt="find button">
-                  {% csrf_token %}
-                  <button type="submit" class="btn btn-sm">{% translate "Send test notification" %}<span class="htmx-indicator" aria-hidden="true"> …</span></button>
-                </form>
-                <a class="btn btn-sm" href="{% url 'notifications:edit' channel.pk %}">{% translate "Edit" %}</a>
-                <a class="btn btn-sm btn-danger" href="{% url 'notifications:delete' channel.pk %}">{% translate "Delete" %}</a>
-              </div>
-            </td>
+            {% if user.can_edit %}
+              <td class="whitespace-nowrap">
+                <div class="flex justify-end gap-2">
+                  <form method="post" action="{% url 'notifications:test' channel.pk %}"
+                        hx-post="{% url 'notifications:test' channel.pk %}" hx-target="#test-result" hx-swap="innerHTML"
+                        hx-disabled-elt="find button">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm">{% translate "Send test notification" %}<span class="htmx-indicator" aria-hidden="true"> …</span></button>
+                  </form>
+                  <a class="btn btn-sm" href="{% url 'notifications:edit' channel.pk %}">{% translate "Edit" %}</a>
+                  <a class="btn btn-sm btn-danger" href="{% url 'notifications:delete' channel.pk %}">{% translate "Delete" %}</a>
+                </div>
+              </td>
+            {% endif %}
           </tr>
         {% endfor %}
       </tbody>
@@ -58,7 +62,7 @@
 {% else %}
   <div class="card text-center">
     <p class="font-medium">{% translate "No notification channels yet." %}</p>
-    <p class="mt-1 text-sm text-slate-500">{% translate "Add one to hear about it when a monitor goes down." %}</p>
+    {% if user.can_edit %}<p class="mt-1 text-sm text-slate-500">{% translate "Add one to hear about it when a monitor goes down." %}</p>{% endif %}
   </div>
 {% endif %}
 

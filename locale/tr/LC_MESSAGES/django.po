@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PulseWatch\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 13:15+0000\n"
+"POT-Creation-Date: 2026-12-14 21:00+0000\n"
 "Language: tr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -17,9 +17,6 @@ msgstr "İngilizce"
 msgid "Turkish"
 msgstr "Türkçe"
 
-msgid "Preferences"
-msgstr "Tercihler"
-
 msgid "Accounts"
 msgstr "Hesaplar"
 
@@ -27,14 +24,54 @@ msgstr "Hesaplar"
 msgid "Monitor “%(name)s” created."
 msgstr "“%(name)s” monitörü oluşturuldu."
 
-msgid "Too many failed login attempts. Try again in a few minutes."
-msgstr ""
-"Çok fazla başarısız giriş denemesi. Birkaç dakika sonra tekrar deneyin."
-
 msgid "At least 8 characters, not only numbers and not a common password."
 msgstr ""
 "En az 8 karakter; yalnızca rakamlardan oluşmamalı ve yaygın bir parola "
 "olmamalı."
+
+msgid "Too many failed login attempts. Try again in a few minutes."
+msgstr ""
+"Çok fazla başarısız giriş denemesi. Birkaç dakika sonra tekrar deneyin."
+
+msgid "Can log in"
+msgstr "Giriş yapabilir"
+
+msgid ""
+"Turn this off to lock the user out without deleting the account. Open "
+"sessions end at once."
+msgstr ""
+"Hesabı silmeden kullanıcının erişimini engellemek için bunu kapatın. Açık "
+"oturumlar hemen sonlanır."
+
+msgid "You cannot change your own role. Another administrator can."
+msgstr "Kendi rolünüzü değiştiremezsiniz. Bunu başka bir yönetici yapabilir."
+
+msgid "Choose a password other than the temporary one."
+msgstr "Geçici paroladan farklı bir parola seçin."
+
+msgid "Administrator"
+msgstr "Yönetici"
+
+msgid "Editor"
+msgstr "Editör"
+
+msgid "Viewer"
+msgstr "İzleyici"
+
+msgid "role"
+msgstr "rol"
+
+msgid ""
+"Administrators can do everything, including managing users. Editors can add, "
+"change and delete monitors, channels and status pages. Viewers see the same "
+"pages, but cannot change anything."
+msgstr ""
+"Yöneticiler her şeyi yapabilir, kullanıcıları da yönetir. Editörler monitör, "
+"kanal ve durum sayfası ekleyebilir, değiştirebilir ve silebilir. İzleyiciler "
+"aynı sayfaları görür ama hiçbir şeyi değiştiremez."
+
+msgid "has a temporary password"
+msgstr "geçici parolası var"
 
 msgid "language"
 msgstr "dil"
@@ -47,6 +84,17 @@ msgstr "kullanıcı"
 
 msgid "users"
 msgstr "kullanıcılar"
+
+#, python-format
+msgid "User “%(name)s” saved."
+msgstr "“%(name)s” kullanıcısı kaydedildi."
+
+#, python-format
+msgid "User “%(name)s” deleted."
+msgstr "“%(name)s” kullanıcısı silindi."
+
+msgid "Your password has been changed."
+msgstr "Parolanız değiştirildi."
 
 msgid "Checks"
 msgstr "Kontroller"
@@ -674,11 +722,23 @@ msgstr "“%(title)s” durum sayfası kaydedildi."
 msgid "Status page “%(title)s” deleted."
 msgstr "“%(title)s” durum sayfası silindi."
 
-msgid "Main"
-msgstr "Ana menü"
+msgid "Not allowed"
+msgstr "İzin yok"
+
+msgid "Your role does not allow this. If you need it, ask an administrator."
+msgstr "Rolünüz buna izin vermiyor. İhtiyacınız varsa bir yöneticiye başvurun."
 
 msgid "Dashboard"
 msgstr "Pano"
+
+msgid "Main"
+msgstr "Ana menü"
+
+msgid "Users"
+msgstr "Kullanıcılar"
+
+msgid "Your account"
+msgstr "Hesabınız"
 
 msgid "Log out"
 msgstr "Çıkış yap"
@@ -722,6 +782,9 @@ msgid ""
 msgstr ""
 "Bu monitör duraklatıldı. Zamanlanmış kontroller kapalı; “Şimdi kontrol et” "
 "yine çalışır."
+
+msgid "This monitor is paused and not checked."
+msgstr "Bu monitör duraklatıldı ve kontrol edilmiyor."
 
 msgid "Type"
 msgstr "Tür"
@@ -900,6 +963,9 @@ msgstr "Daha eski"
 
 msgid "No checks yet. Press “Check now” to run the first one."
 msgstr "Henüz kontrol yok. İlkini çalıştırmak için “Şimdi kontrol et”e basın."
+
+msgid "No checks yet."
+msgstr "Henüz kontrol yok."
 
 #, python-format
 msgid "Uptime, last %(days)s day"
@@ -1218,3 +1284,88 @@ msgstr "Kopyala"
 
 msgid "Done"
 msgstr "Tamam"
+
+msgid "You have logged in with a temporary password. Choose your own to go on."
+msgstr ""
+"Geçici bir parolayla giriş yaptınız. Devam etmek için kendi parolanızı "
+"belirleyin."
+
+msgid "Role"
+msgstr "Rol"
+
+msgid "You can do everything, including managing users."
+msgstr "Kullanıcıları yönetmek dahil her şeyi yapabilirsiniz."
+
+msgid "You can add, change and delete monitors, channels and status pages."
+msgstr ""
+"Monitör, kanal ve durum sayfası ekleyebilir, değiştirebilir ve "
+"silebilirsiniz."
+
+msgid "You can see everything, but change nothing."
+msgstr "Her şeyi görebilir ama hiçbir şeyi değiştiremezsiniz."
+
+msgid "Change password"
+msgstr "Parolayı değiştir"
+
+msgid "Delete user"
+msgstr "Kullanıcıyı sil"
+
+msgid ""
+"The monitors, channels and status pages that this user has added stay. This "
+"cannot be undone."
+msgstr ""
+"Bu kullanıcının eklediği monitörler, kanallar ve durum sayfaları silinmez. "
+"Bu işlem geri alınamaz."
+
+msgid "Edit user"
+msgstr "Kullanıcıyı düzenle"
+
+msgid "Add user"
+msgstr "Kullanıcı ekle"
+
+msgid ""
+"Next you get a temporary password to pass on. The user chooses their own at "
+"the first login."
+msgstr ""
+"Sonraki adımda, kullanıcıya iletmeniz için geçici bir parola gösterilir. "
+"Kullanıcı ilk girişte kendi parolasını belirler."
+
+msgid "Forgotten password"
+msgstr "Unutulan parola"
+
+msgid ""
+"A temporary password replaces the current one and ends all open sessions of "
+"the user. They choose their own at the next login."
+msgstr ""
+"Geçici parola mevcut parolanın yerine geçer ve kullanıcının açık "
+"oturumlarını sonlandırır. Kullanıcı sonraki girişte kendi parolasını "
+"belirler."
+
+msgid "Create a temporary password"
+msgstr "Geçici parola oluştur"
+
+msgid "Last login"
+msgstr "Son giriş"
+
+msgid "(you)"
+msgstr "(siz)"
+
+msgid "Locked"
+msgstr "Kilitli"
+
+msgid "Temporary password"
+msgstr "Geçici parola"
+
+msgid "Active"
+msgstr "Etkin"
+
+msgid "Never"
+msgstr "Hiç"
+
+#, python-format
+msgid ""
+"Pass this password on to “%(name)s”. PulseWatch asks for a new one at the "
+"next login."
+msgstr ""
+"Bu parolayı “%(name)s” kullanıcısına iletin. PulseWatch sonraki girişte yeni "
+"bir parola ister."

@@ -42,14 +42,15 @@ class StatusPageForm(forms.ModelForm):  # type: ignore[type-arg]
             ),
         }
 
-    def __init__(self, *args: Any, owner: User, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, user: User, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        self.instance.owner = owner
         self.fields["title"].widget.attrs["autofocus"] = True
         self.fields["monitors"].queryset = publishable(  # type: ignore[attr-defined]
-            Monitor.objects.filter(owner=owner)
+            Monitor.objects.all()
         )
-        if self.instance.pk:
+        if self.instance.pk is None:
+            self.instance.owner = user
+        else:
             self.initial["monitors"] = self.instance.shown_monitors()
         # Set by save() when the page got a private link, which can be shown only now.
         self.new_token: str | None = None

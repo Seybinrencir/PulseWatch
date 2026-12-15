@@ -44,8 +44,18 @@ def reset_process_state():
 
 
 @pytest.fixture
-def user(django_user_model):
-    return django_user_model.objects.create_user(username="alice", password="s3cret-pass")
+def make_user(django_user_model):
+    def _make(username, role, **kwargs):
+        fields = {"password": f"{username}-s3cret-pass", **kwargs}
+        return django_user_model.objects.create_user(username=username, role=role, **fields)
+
+    return _make
+
+
+@pytest.fixture
+def user(make_user):
+    """An editor: may do everything except managing users."""
+    return make_user("alice", "editor", password="s3cret-pass")
 
 
 @pytest.fixture
