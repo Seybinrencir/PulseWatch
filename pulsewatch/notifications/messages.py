@@ -49,7 +49,9 @@ def delivery_message(delivery: NotificationDelivery) -> Message:
         address = {"url": target, "host": None, "port": None}
     else:
         target = monitor.target
-        address = {"url": None, "host": monitor.host, "port": monitor.port}
+        # A DNS monitor has no port; one that was a TCP monitor before may still hold one.
+        port = monitor.port if monitor.type != monitor.Type.DNS else None
+        address = {"url": None, "host": monitor.host, "port": port}
 
     cause = str(incident.get_cause_display())
     if incident.cause_detail:

@@ -21,6 +21,7 @@ class CheckResult(models.Model):
         KEYWORD = ErrorType.KEYWORD.value, _("Keyword not found")
         BLOCKED = ErrorType.BLOCKED.value, _("Blocked target")
         CERT_EXPIRING = ErrorType.CERT_EXPIRING.value, _("Certificate expires soon")
+        DNS_MISMATCH = ErrorType.DNS_MISMATCH.value, _("Unexpected DNS answer")
 
     id = models.BigAutoField(primary_key=True)
     monitor = models.ForeignKey(

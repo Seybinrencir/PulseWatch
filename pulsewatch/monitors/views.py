@@ -27,8 +27,9 @@ from pulsewatch.checks.services import run_check
 from pulsewatch.incidents.models import Incident
 
 from . import transfer
-from .forms import ImportForm, MonitorForm
-from .models import Monitor
+from .forms import ImportForm, MaintenanceWindowForm, MonitorForm
+from .maintenance import active_periods, maintenance_end, monitors_of, next_period, upcoming
+from .models import MaintenanceWindow, Monitor
 from .services import pause_monitor, resume_monitor
 
 RESULTS_PER_PAGE = 25
@@ -80,8 +81,11 @@ def _chart_context(request: HttpRequest, monitor: Monitor) -> dict[str, Any]:
 
 
 def _results_context(request: HttpRequest, monitor: Monitor) -> dict[str, Any]:
+    end = maintenance_end(monitor.pk)
+    monitor.in_maintenance = end is not None
     return {
         **_chart_context(request, monitor),
+        "maintenance_end": end,
         "page": _results_page(request, monitor),
         "stats": _stats(monitor),
         "uptime_bar": uptime_bar(daily_history([monitor.pk])[monitor.pk]),
@@ -96,12 +100,16 @@ def _results_context(request: HttpRequest, monitor: Monitor) -> dict[str, Any]:
 def dashboard(request: HttpRequest) -> HttpResponse:
     """Home page: state summary, open and recent incidents, every monitor."""
     monitors = _with_last_result(Monitor.objects.order_by("name"))
+    maintenance = active_periods()
+    in_maintenance = monitors_of(maintenance)
     counts = {state: 0 for state in Monitor.State.values}
     for monitor in monitors:
         counts[monitor.state] += 1
+        monitor.in_maintenance = monitor.pk in in_maintenance
     incidents = Incident.objects.select_related("monitor")
     context = {
         "monitors": monitors,
+        "maintenance": maintenance,
         "counts": counts,
         "open_incidents": incidents.filter(resolved_at__isnull=True).order_by("-started_at"),
         "recent_incidents": incidents.filter(resolved_at__isnull=False).order_by("-resolved_at")[
@@ -122,9 +130,11 @@ def monitor_detail(request: HttpRequest, pk: int) -> HttpResponse:
         context = _chart_context(request, monitor)
         return render(request, "monitors/partials/response_chart.html", context)
     context = _results_context(request, monitor)
-    context["channels"] = monitor.channels.defer("config").order_by("name")  # type: ignore[attr-defined]
     if _is_htmx(request) and request.headers.get("HX-Target") == "results-section":
         return render(request, "monitors/partials/results_section.html", context)
+    context["channels"] = monitor.channels.defer("config").order_by("name")  # type: ignore[attr-defined]
+    windows = monitor.maintenance_windows.all()  # type: ignore[attr-defined]
+    context["maintenance"] = upcoming(windows, within=None)
     return render(request, "monitors/detail.html", context)
 
 
@@ -180,6 +190,7 @@ def monitor_check(request: HttpRequest, pk: int) -> HttpResponse:
     if _is_htmx(request):
         if request.POST.get("from") == "list":
             (row,) = _with_last_result(Monitor.objects.filter(pk=monitor.pk))
+            row.in_maintenance = maintenance_end(row.pk) is not None
             return render(request, "monitors/partials/monitor_row.html", {"monitor": row})
         return render(
             request, "monitors/partials/results_section.html", _results_context(request, monitor)
@@ -245,3 +256,62 @@ def monitor_import(request: HttpRequest) -> HttpResponse:
     pending = plan.count("add") + plan.count("change") if plan else 0
     context = {"form": form, "plan": plan, "content": content, "pending": pending}
     return render(request, "monitors/import.html", context)
+
+
+# --- Maintenance windows ---------------------------------------------------------------
+
+
+@login_required
+def maintenance_list(request: HttpRequest) -> HttpResponse:
+    """Running windows first, then those to come, soonest first, then those that are over."""
+    now = timezone.now()
+    windows = MaintenanceWindow.objects.annotate(monitor_count=Count("monitors"))
+    rows = [(window, next_period(window, now)) for window in windows]
+
+    def order(row: tuple[MaintenanceWindow, Any]) -> tuple[int, float]:
+        window, period = row
+        if period is None:  # over: the last one first
+            return 2, -(window.ends_at or now).timestamp()
+        return (0 if period.is_active(now) else 1), period.starts_at.timestamp()
+
+    context = {"rows": sorted(rows, key=order), "now": now}
+    return render(request, "monitors/maintenance_list.html", context)
+
+
+def _maintenance_form(request: HttpRequest, window: MaintenanceWindow | None) -> HttpResponse:
+    form = MaintenanceWindowForm(request.POST or None, instance=window, user=request.user)  # type: ignore[arg-type]
+    if request.method == "POST" and form.is_valid():
+        saved = form.save()
+        message = (
+            _("Maintenance window “%(title)s” saved.")
+            if window
+            else _("Maintenance window “%(title)s” added.")
+        )
+        messages.success(request, message % {"title": saved.title})
+        return redirect("monitors:maintenance_list")
+    return render(request, "monitors/maintenance_form.html", {"form": form, "window": window})
+
+
+@editor_required
+@require_http_methods(["GET", "POST"])
+def maintenance_create(request: HttpRequest) -> HttpResponse:
+    return _maintenance_form(request, None)
+
+
+@editor_required
+@require_http_methods(["GET", "POST"])
+def maintenance_edit(request: HttpRequest, pk: int) -> HttpResponse:
+    return _maintenance_form(request, get_object_or_404(MaintenanceWindow, pk=pk))
+
+
+@editor_required
+@require_http_methods(["GET", "POST"])
+def maintenance_delete(request: HttpRequest, pk: int) -> HttpResponse:
+    window = get_object_or_404(MaintenanceWindow, pk=pk)
+    if request.method == "POST":
+        window.delete()
+        messages.success(
+            request, _("Maintenance window “%(title)s” deleted.") % {"title": window.title}
+        )
+        return redirect("monitors:maintenance_list")
+    return render(request, "monitors/maintenance_delete.html", {"window": window})

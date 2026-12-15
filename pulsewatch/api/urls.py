@@ -8,6 +8,7 @@ app_name = "api"
 
 urlpatterns = [
     path("", views.Root.as_view(), name="root"),
+    path("openapi.json", views.OpenApi.as_view(), name="openapi"),
     path("monitors/", views.Monitors.as_view(), name="monitors"),
     path("monitors/export/", views.MonitorExport.as_view(), name="monitor_export"),
     path("monitors/import/", views.MonitorImport.as_view(), name="monitor_import"),
@@ -16,4 +17,10 @@ urlpatterns = [
     path("monitors/<int:pk>/results/", views.MonitorResults.as_view(), name="monitor_results"),
     path("incidents/", views.Incidents.as_view(), name="incidents"),
     path("channels/", views.Channels.as_view(), name="channels"),
+    path("maintenance-windows/", views.MaintenanceWindows.as_view(), name="maintenance_windows"),
+    path(
+        "maintenance-windows/<int:pk>/",
+        views.MaintenanceWindowDetail.as_view(),
+        name="maintenance_window",
+    ),
 ]

@@ -432,6 +432,21 @@ def test_webhook_payload_of_a_monitor_without_url(make_channel, hook, send, moni
     assert "shop.example.com" not in hook.calls.last.request.content.decode()
 
 
+def test_webhook_payload_of_a_dns_monitor(make_channel, hook, send, monitor):
+    # The port is left over from when it was a TCP monitor.
+    Monitor.objects.filter(pk=monitor.pk).update(
+        type="dns", host="example.com", record_type="MX", port=5432
+    )
+    monitor.refresh_from_db()
+
+    send(make_channel("webhook"))
+
+    payload = json.loads(hook.calls.last.request.content)
+    assert (payload["monitor"]["type"], payload["monitor"]["url"]) == ("dns", None)
+    assert (payload["monitor"]["host"], payload["monitor"]["port"]) == ("example.com", None)
+    assert "\nexample.com MX\n" in payload["message"]
+
+
 def test_webhook_is_signed_over_the_raw_body(make_channel, hook, send):
     config = {"url": "https://hooks.example.com/in", "secret": "s3cret"}
     send(make_channel("webhook", config=config))

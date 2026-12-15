@@ -19,6 +19,7 @@ class ErrorType(StrEnum):
     KEYWORD = "keyword"
     BLOCKED = "blocked"
     CERT_EXPIRING = "cert_expiring"
+    DNS_MISMATCH = "dns_mismatch"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -56,6 +57,16 @@ class SslCheckSpec(CheckSpec):
     host: str
     port: int
     cert_expiry_days: int  # fail when the certificate is valid for less than this
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DnsCheckSpec(CheckSpec):
+    """Everything needed to run one DNS record check."""
+
+    name: str  # the domain name to look up
+    record_type: str = "A"  # one of dns.RECORD_TYPES
+    server: str = ""  # IP address of the DNS server to ask; empty: the system's servers
+    expected: str = ""  # fail unless one of the records is this value
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

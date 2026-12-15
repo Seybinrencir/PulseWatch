@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from pulsewatch.checks.models import CheckResult
 from pulsewatch.incidents.models import Incident
-from pulsewatch.monitors.models import Monitor
+from pulsewatch.monitors.models import MaintenanceWindow, Monitor
 from pulsewatch.statuspages.models import StatusPage
 
 pytestmark = pytest.mark.django_db
@@ -334,7 +334,8 @@ def test_query_count_does_not_grow_with_monitors(
         CheckResult.objects.create(monitor=monitor, ok=True, response_ms=10)
     make_page(*monitors)
 
-    with django_assert_num_queries(5):  # page, monitors, statistics, results, incidents
+    # page, monitors, maintenance, statistics, results, incidents
+    with django_assert_num_queries(6):
         client.get(URL)
 
 
@@ -470,3 +471,69 @@ def test_management_screens_in_turkish(manager, user):
     form = content_of(manager.get(reverse("statuspages:create")))
     assert "Bu sayfayı herkes görebilir" in form
     assert "Özel bağlantı" in content_of(save_page(manager, is_public=None))
+
+
+# --- Maintenance ------------------------------------------------------------------------------
+
+
+def add_window(owner, *monitors, start=-1, end=1, title="Database upgrade"):
+    now = timezone.now()
+    window = MaintenanceWindow.objects.create(
+        owner=owner,
+        title=title,
+        starts_at=now + timedelta(hours=start),
+        ends_at=now + timedelta(hours=end),
+    )
+    window.monitors.set(monitors)
+    return window
+
+
+def test_maintenance_on_the_page(client, user, make_page, make_monitor):
+    shop, mail, hidden = make_monitor(), make_monitor("Mail"), make_monitor("Internal database")
+    make_page(shop, mail)
+    add_window(user, shop, hidden)
+    add_window(user, mail, title="Mail server move", start=24, end=26)
+    add_window(user, mail, title="Far ahead", start=24 * 8, end=24 * 8 + 1)
+    add_window(user, hidden, title="Secret migration")
+
+    content = content_of(client.get(URL))
+
+    assert "Maintenance is in progress" in content
+    assert '<span class="badge badge-maintenance">Maintenance</span>' in content
+    assert "Database upgrade" in content
+    assert "Affects: Web shop<" in content  # not the monitor that is not on the page
+    assert '<span class="badge badge-maintenance">Ongoing</span>' in content
+    assert "Mail server move" in content
+    assert "Affects: Mail<" in content
+    assert '<span class="badge">Planned</span>' in content
+    hidden_texts = ["Internal database", "Secret migration", "Far ahead"]
+    assert [text for text in hidden_texts if text in content] == []
+
+
+@pytest.mark.parametrize(
+    ("states", "expected"),
+    [
+        (["up", "up"], "Maintenance is in progress"),
+        (["down", "up"], "Maintenance is in progress"),  # down before its maintenance
+        (["up", "down"], "Some services are down"),
+        (["up", "paused"], "Maintenance is in progress"),
+        (["up", "unknown"], "Maintenance is in progress"),
+    ],
+)
+def test_overall_state_with_maintenance(client, user, make_page, make_monitor, states, expected):
+    first, second = (make_monitor(f"Service {n}", state) for n, state in enumerate(states))
+    make_page(first, second)
+    add_window(user, first)
+
+    assert expected in content_of(client.get(URL))
+
+
+def test_maintenance_that_is_over_is_not_shown(client, user, make_page, make_monitor):
+    shop = make_monitor()
+    make_page(shop)
+    add_window(user, shop, start=-3, end=-2)
+
+    content = content_of(client.get(URL))
+
+    assert "All services are up" in content
+    assert "Database upgrade" not in content

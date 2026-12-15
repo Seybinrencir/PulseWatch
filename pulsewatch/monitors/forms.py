@@ -11,12 +11,13 @@ from urllib.parse import urlsplit
 from django import forms
 from django.db import models
 from django.utils import timezone
+from django.utils.dates import WEEKDAYS as WEEKDAY_NAMES
 from django.utils.translation import gettext_lazy as _
 
 from pulsewatch.accounts.models import User
 from pulsewatch.notifications.models import NotificationChannel
 
-from .models import Monitor
+from .models import WEEKDAYS, MaintenanceWindow, Monitor
 
 MAX_HEADERS = 20
 MAX_HEADER_VALUE_LENGTH = 4096
@@ -46,6 +47,7 @@ TYPE_FIELDS: dict[str, set[str]] = {
     Monitor.Type.KEYWORD: _HTTP_FIELDS | {"keyword"},
     Monitor.Type.TCP: {"host", "port"},
     Monitor.Type.SSL: {"host", "port", "cert_expiry_days"},
+    Monitor.Type.DNS: {"host", "record_type", "dns_server", "expected_answer"},
 }
 
 
@@ -146,6 +148,9 @@ class MonitorForm(forms.ModelForm):  # type: ignore[type-arg]
             "host",
             "port",
             "cert_expiry_days",
+            "record_type",
+            "dns_server",
+            "expected_answer",
             "interval_s",
             "timeout_s",
             "fail_threshold",
@@ -157,14 +162,25 @@ class MonitorForm(forms.ModelForm):  # type: ignore[type-arg]
             "host": forms.TextInput(
                 attrs={"placeholder": "example.com", "spellcheck": "false", "autocomplete": "off"}
             ),
+            "dns_server": forms.TextInput(attrs={"spellcheck": "false", "autocomplete": "off"}),
+            "expected_answer": forms.TextInput(
+                attrs={"spellcheck": "false", "autocomplete": "off"}
+            ),
         }
         help_texts = {
             "keyword": _("The check fails when this text is missing (case-sensitive)."),
             "body": _("Sent only with POST requests."),
-            "host": _("A host name or an IP address."),
+            "host": _("A host name or an IP address. For DNS records, the name to look up."),
             "port": _("For SSL certificates, empty means 443."),
             "cert_expiry_days": _(
                 "The check fails when the certificate expires in fewer days than this."
+            ),
+            "dns_server": _(
+                "The IP address of the DNS server to ask. Empty: the DNS servers of the system "
+                "that PulseWatch runs on."
+            ),
+            "expected_answer": _(
+                "Optional. The check fails unless one of the records is this value."
             ),
             "interval_s": _("At least 30 seconds."),
         }
@@ -370,3 +386,92 @@ class FirstMonitorForm(forms.ModelForm):  # type: ignore[type-arg]
                 NotificationChannel.objects.filter(is_active=True)
             )
         return monitor
+
+
+class MonitorChoiceField(forms.ModelMultipleChoiceField):  # type: ignore[type-arg]
+    def label_from_instance(self, obj: Monitor) -> str:
+        return f"{obj.name} · {obj.get_type_display()}"
+
+
+# The fields that only one kind of window uses; the page hides those of the other kind.
+REPEAT_FIELDS: dict[str, set[str]] = {
+    MaintenanceWindow.Repeat.ONCE: {"starts_at", "ends_at"},
+    MaintenanceWindow.Repeat.WEEKLY: {"weekdays", "start_time", "end_time"},
+}
+
+
+class MaintenanceWindowForm(forms.ModelForm):  # type: ignore[type-arg]
+    weekdays = forms.MultipleChoiceField(
+        label=_("Days"),
+        choices=[(day, WEEKDAY_NAMES[number]) for number, day in enumerate(WEEKDAYS)],
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+        help_text=_("The days on which it starts."),
+    )
+    monitors = MonitorChoiceField(
+        label=_("Monitors"),
+        queryset=Monitor.objects.none(),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+        help_text=_(
+            "They are not checked during the window, so they cannot go down and send no "
+            "notification. The time does not count against their uptime."
+        ),
+    )
+
+    class Meta:
+        model = MaintenanceWindow
+        fields = [
+            "title",
+            "repeat",
+            "starts_at",
+            "ends_at",
+            "weekdays",
+            "start_time",
+            "end_time",
+            "monitors",
+        ]
+        labels = {
+            "repeat": _("When"),
+            "starts_at": _("Start"),
+            "ends_at": _("End"),
+            "start_time": _("From"),
+            "end_time": _("Until"),
+        }
+        help_texts = {"end_time": _("An earlier time than the start is on the next day.")}
+        widgets = {
+            "repeat": forms.RadioSelect,
+            "starts_at": forms.DateTimeInput(
+                attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"
+            ),
+            "ends_at": forms.DateTimeInput(
+                attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"
+            ),
+            "start_time": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+            "end_time": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+        }
+
+    def __init__(self, *args: Any, user: User, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["title"].widget.attrs["autofocus"] = True
+        self.fields["monitors"].queryset = Monitor.objects.defer("headers").order_by("name")  # type: ignore[attr-defined]
+        if self.instance.pk is None:
+            self.instance.owner = user
+        else:
+            self.initial["weekdays"] = [day for day in self.instance.weekdays.split(",") if day]
+
+    def clean_weekdays(self) -> str:
+        chosen = set(self.cleaned_data.get("weekdays") or [])
+        return ",".join(day for day in WEEKDAYS if day in chosen)
+
+    def clean(self) -> dict[str, Any]:
+        cleaned: dict[str, Any] = super().clean() or {}
+        # Drop the input and the errors of the hidden fields; the window keeps their values.
+        used = REPEAT_FIELDS.get(cleaned.get("repeat", ""))
+        if used is not None:
+            for name in set().union(*REPEAT_FIELDS.values()) - used:
+                cleaned.pop(name, None)
+                self.errors.pop(name, None)
+        if "monitors" in cleaned and not cleaned["monitors"]:
+            self.add_error("monitors", _("Choose at least one monitor."))
+        return cleaned

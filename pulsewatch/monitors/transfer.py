@@ -41,8 +41,9 @@ def export_yaml() -> str:
     entries = []
     for monitor in Monitor.objects.defer("headers").order_by("name", "pk"):
         entry = settings_of(monitor)
-        if not entry.get("body"):
-            entry.pop("body", None)
+        for optional in ("body", "dns_server", "expected_answer"):
+            if not entry.get(optional):
+                entry.pop(optional, None)
         entry["paused"] = not monitor.is_active
         entry["channels"] = sorted(channels[monitor.pk])
         entries.append(entry)

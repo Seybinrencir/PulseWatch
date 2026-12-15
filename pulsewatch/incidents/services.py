@@ -5,6 +5,8 @@
     DOWN --recover_threshold successes--> UP      (incident closed, "up" event)
     any --pause--> PAUSED                         (open incident closed, no event)
 
+During a maintenance window nothing changes: results are only recorded (AGENTS.md 5.13).
+
 The caller passes each returned `Transition` to `notifications.outbox.queue_transition`
 inside the same transaction as the state change (AGENTS.md 5.5).
 """
@@ -15,6 +17,7 @@ from datetime import datetime
 from typing import Literal
 
 from pulsewatch.checks.models import CheckResult
+from pulsewatch.monitors.maintenance import in_maintenance
 from pulsewatch.monitors.models import Monitor
 
 from .models import Incident
@@ -45,9 +48,12 @@ def evaluate(monitor: Monitor, result: CheckResult) -> Transition | None:
 
     The caller must hold the monitor's row lock (`select_for_update` inside
     `transaction.atomic`) and pass that locked instance; its state fields are saved here.
-    A paused monitor keeps its state: results of "Check now" are only recorded.
+    A paused monitor keeps its state: results of "Check now" are only recorded. So does a
+    monitor in maintenance, whose counters stay as they were before the window.
     """
     if not monitor.is_active or monitor.state == Monitor.State.PAUSED:
+        return None
+    if in_maintenance(monitor.pk, result.checked_at):
         return None
 
     transition: Transition | None = None

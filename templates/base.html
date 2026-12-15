@@ -21,6 +21,7 @@
             <a class="text-sm font-medium text-slate-600 hover:text-slate-900" href="{% url 'home' %}">{% translate "Dashboard" %}</a>
             <a class="text-sm font-medium text-slate-600 hover:text-slate-900" href="{% url 'notifications:list' %}">{% translate "Notifications" %}</a>
             <a class="text-sm font-medium text-slate-600 hover:text-slate-900" href="{% url 'statuspages:list' %}">{% translate "Status pages" %}</a>
+            <a class="text-sm font-medium text-slate-600 hover:text-slate-900" href="{% url 'monitors:maintenance_list' %}">{% translate "Maintenance" %}</a>
             {% if user.can_manage_users %}<a class="text-sm font-medium text-slate-600 hover:text-slate-900" href="{% url 'users:list' %}">{% translate "Users" %}</a>{% endif %}
           </nav>
         {% endif %}

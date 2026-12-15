@@ -6,7 +6,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.crypto import get_random_string
 
-from pulsewatch.monitors.models import Monitor
+from pulsewatch.monitors.models import MaintenanceWindow, Monitor
 from pulsewatch.notifications.models import NotificationChannel
 from pulsewatch.statuspages.models import StatusPage
 
@@ -16,7 +16,7 @@ from .models import User
 _EASY_TO_READ = "abcdefghjkmnpqrstuvwxyz23456789"
 
 # Every model with an `owner`. They are shared, so they outlive the user who created them.
-OWNED_MODELS = (Monitor, NotificationChannel, StatusPage)
+OWNED_MODELS = (Monitor, NotificationChannel, StatusPage, MaintenanceWindow)
 
 
 def set_temporary_password(user: User) -> str:

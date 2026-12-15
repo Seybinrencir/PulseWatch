@@ -13,6 +13,7 @@ from django.db.models import Count, OuterRef, Subquery
 from django.http import HttpRequest, HttpResponse
 
 from pulsewatch.checks.models import CheckResult
+from pulsewatch.monitors.maintenance import monitors_in_maintenance
 from pulsewatch.monitors.models import Monitor
 from pulsewatch.notifications.models import NotificationDelivery
 
@@ -57,6 +58,16 @@ def _lines() -> Iterator[str]:
         for state in Monitor.State.values:
             sample_labels = {**labels(monitor), "state": state}
             yield _sample("pulsewatch_monitor_state", sample_labels, int(monitor.state == state))
+
+    maintenance = monitors_in_maintenance()
+    yield from _family(
+        "pulsewatch_monitor_maintenance",
+        "1 while the monitor is in a maintenance window and not checked, else 0.",
+    )
+    for monitor in monitors:
+        yield _sample(
+            "pulsewatch_monitor_maintenance", labels(monitor), int(monitor.pk in maintenance)
+        )
 
     yield from _family(
         "pulsewatch_monitor_response_seconds", "The response time of the last check."

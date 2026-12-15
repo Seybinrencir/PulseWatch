@@ -13,11 +13,18 @@ from django.db import transaction
 from django.utils import timezone
 
 from pulsewatch.core.net import net_policy
+from pulsewatch.engine.dns import Lookup, run_dns_check
 from pulsewatch.engine.http import run_http_check
 from pulsewatch.engine.netguard import Resolver
 from pulsewatch.engine.ssl import run_ssl_check
 from pulsewatch.engine.tcp import run_tcp_check
-from pulsewatch.engine.types import CheckOutcome, HttpCheckSpec, SslCheckSpec, TcpCheckSpec
+from pulsewatch.engine.types import (
+    CheckOutcome,
+    DnsCheckSpec,
+    HttpCheckSpec,
+    SslCheckSpec,
+    TcpCheckSpec,
+)
 from pulsewatch.incidents.services import STATE_FIELDS, evaluate
 from pulsewatch.monitors.models import DEFAULT_SSL_PORT, Monitor
 from pulsewatch.notifications.outbox import queue_transition
@@ -41,10 +48,22 @@ def http_spec(monitor: Monitor) -> HttpCheckSpec:
 
 
 def _run_engine(
-    monitor: Monitor, resolver: Resolver | None, transport: httpx.BaseTransport | None
+    monitor: Monitor,
+    resolver: Resolver | None,
+    transport: httpx.BaseTransport | None,
+    dns_lookup: Lookup | None,
 ) -> CheckOutcome:
     """Run the kind of check that fits the monitor's type."""
     policy, timeout_s = net_policy(), float(monitor.timeout_s)
+    if monitor.type == Monitor.Type.DNS:
+        dns_spec = DnsCheckSpec(
+            name=monitor.host,
+            record_type=monitor.record_type,
+            server=monitor.dns_server,
+            expected=monitor.expected_answer,
+            timeout_s=timeout_s,
+        )
+        return run_dns_check(dns_spec, policy, lookup=dns_lookup)
     if monitor.type == Monitor.Type.TCP:
         # Monitor.clean() requires a port; 0 would fail the check, not crash it.
         tcp_spec = TcpCheckSpec(host=monitor.host, port=monitor.port or 0, timeout_s=timeout_s)
@@ -66,6 +85,7 @@ def run_check(
     dispatched_at: datetime | None = None,
     resolver: Resolver | None = None,
     transport: httpx.BaseTransport | None = None,
+    dns_lookup: Lookup | None = None,
 ) -> CheckResult | None:
     """Check `monitor` once, store the result, update its state and return the result.
 
@@ -75,10 +95,10 @@ def run_check(
     stored: the monitor was deleted meanwhile, or (for a scheduled check, `dispatched_at`
     set) it was already checked after it was dispatched, which makes a redelivered task
     harmless.
-    `resolver` and `transport` replace DNS and the network in tests.
+    `resolver`, `transport` and `dns_lookup` replace DNS and the network in tests.
     """
     checked_at = timezone.now()
-    outcome = _run_engine(monitor, resolver, transport)
+    outcome = _run_engine(monitor, resolver, transport, dns_lookup)
 
     with transaction.atomic():
         locked = Monitor.objects.select_for_update().only(*STATE_FIELDS).filter(pk=monitor.pk)

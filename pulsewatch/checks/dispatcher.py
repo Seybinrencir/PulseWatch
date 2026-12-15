@@ -4,6 +4,9 @@
 `FOR UPDATE SKIP LOCKED`, so two dispatchers running at once never pick the same monitor,
 moves their `next_check_at` one interval ahead and enqueues their checks only after the
 transaction has committed.
+
+Monitors in a maintenance window are left out. They stay due, so their first check runs as
+soon as the window has ended.
 """
 
 import logging
@@ -14,6 +17,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from pulsewatch.monitors.maintenance import monitors_in_maintenance
 from pulsewatch.monitors.models import Monitor
 
 logger = logging.getLogger(__name__)
@@ -30,6 +34,7 @@ def dispatch_due(enqueue: Enqueue, *, limit: int | None = None) -> int:
         due = list(
             Monitor.objects.select_for_update(skip_locked=True)
             .filter(is_active=True, next_check_at__lte=now)
+            .exclude(pk__in=monitors_in_maintenance(now))
             .order_by("next_check_at")
             .only("id", "interval_s", "next_check_at")[:limit]
         )

@@ -1,10 +1,11 @@
 """The REST API (AGENTS.md 5.12). Tokens are in test_api_tokens.py, roles in test_roles.py.
 
-`run_check` is replaced by a fake: these tests never touch the network.
+`run_check` is replaced by a fake: these tests never touch the network. Every answer is
+checked against openapi.yaml, see tests/openapi.py.
 """
 
 import json
-from datetime import timedelta
+from datetime import UTC, datetime, time, timedelta
 
 import pytest
 from django.conf import settings
@@ -15,7 +16,8 @@ from pulsewatch.accounts.tokens import create_token
 from pulsewatch.api import views
 from pulsewatch.checks.models import CheckResult
 from pulsewatch.incidents.models import Incident
-from pulsewatch.monitors.models import Monitor
+from pulsewatch.monitors.models import MaintenanceWindow, Monitor
+from tests.openapi import check_answer
 
 pytestmark = pytest.mark.django_db
 
@@ -23,7 +25,7 @@ SECRET = "Bearer s3cret-api-key"
 
 
 class Api:
-    """A client that sends the token of a user and JSON."""
+    """A client that sends the token of a user and JSON, and checks the answers."""
 
     def __init__(self, user):
         self.client = Client(enforce_csrf_checks=True)  # the API does not need CSRF tokens
@@ -32,10 +34,16 @@ class Api:
     def request(self, method, path, data=None, **kwargs):
         body = json.dumps(data) if data is not None else ""
         kwargs.setdefault("content_type", "application/json")
-        return self.client.generic(method, f"/api/v1/{path}", body, headers=self.headers, **kwargs)
+        url = f"/api/v1/{path}"
+        response = self.client.generic(method, url, body, headers=self.headers, **kwargs)
+        check_answer(method, url, response)
+        return response
 
     def get(self, path, **kwargs):
-        return self.client.get(f"/api/v1/{path}", headers=self.headers, **kwargs)
+        url = f"/api/v1/{path}"
+        response = self.client.get(url, headers=self.headers, **kwargs)
+        check_answer("GET", url, response)
+        return response
 
     def post(self, path, data=None, **kwargs):
         return self.request("POST", path, data, **kwargs)
@@ -129,6 +137,7 @@ def test_list_monitors(api, user, make_channel):
         "channels": [channel.pk],
         "paused": False,
         "state": "unknown",
+        "in_maintenance": False,
         "last_checked_at": None,
         "next_check_at": http.next_check_at.isoformat(),
         "created_at": http.created_at.isoformat(),
@@ -198,6 +207,31 @@ def test_add_a_tcp_monitor_without_channels(api, make_channel):
     created = Monitor.objects.get()
     assert (created.type, created.host, created.port) == ("tcp", "db.example.com", 5432)
     assert not created.channels.exists()
+
+
+def test_add_a_dns_monitor(api):
+    response = api.post(
+        "monitors/",
+        {
+            "name": "Mail",
+            "type": "dns",
+            "host": "example.com",
+            "record_type": "MX",
+            "expected_answer": "mail.example.com",
+        },
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert {key: body[key] for key in ("type", "host", "record_type", "dns_server")} == {
+        "type": "dns",
+        "host": "example.com",
+        "record_type": "MX",
+        "dns_server": "",
+    }
+    assert body["expected_answer"] == "mail.example.com"
+    assert "port" not in body
+    assert "url" not in body
 
 
 def test_add_a_paused_monitor(api):
@@ -556,3 +590,195 @@ def test_an_import_with_errors_saves_nothing(api):
     assert (body["ok"], body["applied"]) == (False, False)
     assert body["monitors"][1]["errors"] == ["url: A URL is required for HTTP monitors."]
     assert not Monitor.objects.exists()
+
+
+# --- Maintenance windows ---------------------------------------------------------------------
+
+
+def add_window(owner, *monitors, start=-1, end=1, **kwargs):
+    """A window that happens once, from `start` until `end` hours from now."""
+    now = timezone.now()
+    fields = {
+        "title": "Database upgrade",
+        "starts_at": now + timedelta(hours=start),
+        "ends_at": now + timedelta(hours=end),
+        **kwargs,
+    }
+    window = MaintenanceWindow.objects.create(owner=owner, **fields)
+    window.monitors.set(monitors)
+    return window
+
+
+def test_list_maintenance_windows(api, user, monitor):
+    window = add_window(user, monitor)
+    weekly = MaintenanceWindow.objects.create(
+        owner=user,
+        title="Backups",
+        repeat="weekly",
+        weekdays="thu,mon",
+        start_time=time(23),
+        end_time=time(1),
+    )
+    weekly.monitors.add(monitor)
+
+    response = api.get("maintenance-windows/")
+
+    assert response.status_code == 200
+    backups, upgrade = response.json()["maintenance_windows"]
+    assert upgrade == {
+        "id": window.pk,
+        "title": "Database upgrade",
+        "repeat": "once",
+        "starts_at": window.starts_at.isoformat(),
+        "ends_at": window.ends_at.isoformat(),
+        "monitors": [monitor.pk],
+        "active": True,
+        "next_period": {
+            "starts_at": window.starts_at.isoformat(),
+            "ends_at": window.ends_at.isoformat(),
+        },
+        "created_at": window.created_at.isoformat(),
+        "updated_at": window.updated_at.isoformat(),
+    }
+    assert {key: backups[key] for key in ("weekdays", "start_time", "end_time", "time_zone")} == {
+        "weekdays": ["mon", "thu"],
+        "start_time": "23:00",
+        "end_time": "01:00",
+        "time_zone": settings.TIME_ZONE,
+    }
+    assert "starts_at" not in backups
+    period = backups["next_period"]
+    assert datetime.fromisoformat(period["ends_at"]) - datetime.fromisoformat(
+        period["starts_at"]
+    ) == timedelta(hours=2)
+
+
+def test_monitors_say_whether_they_are_in_maintenance(api, user, monitor):
+    add_window(user, monitor)
+
+    assert api.get("monitors/").json()["monitors"][0]["in_maintenance"] is True
+    assert api.get(f"monitors/{monitor.pk}/").json()["in_maintenance"] is True
+
+
+def test_add_a_maintenance_window(api, user, monitor):
+    body = {
+        "title": "Database upgrade",
+        "starts_at": "2030-01-05T02:00:00+01:00",
+        "ends_at": "2030-01-05T04:00:00+01:00",
+        "monitors": [monitor.pk],
+    }
+
+    response = api.post("maintenance-windows/", body)
+
+    assert response.status_code == 201
+    window = MaintenanceWindow.objects.get()
+    assert response.headers["Location"] == f"/api/v1/maintenance-windows/{window.pk}/"
+    assert window.owner == user
+    assert window.repeat == "once"
+    assert window.starts_at == datetime(2030, 1, 5, 1, tzinfo=UTC)
+    data = response.json()
+    assert data["active"] is False
+    assert data["next_period"]["starts_at"] == "2030-01-05T01:00:00+00:00"
+
+
+def test_add_a_weekly_maintenance_window(api, monitor):
+    body = {
+        "title": "Backups",
+        "repeat": "weekly",
+        "weekdays": ["sun"],
+        "start_time": "03:00",
+        "end_time": "04:00",
+        "monitors": [monitor.pk],
+    }
+
+    response = api.post("maintenance-windows/", body)
+
+    assert response.status_code == 201
+    data = response.json()
+    assert (data["weekdays"], data["start_time"], data["end_time"]) == (["sun"], "03:00", "04:00")
+
+
+@pytest.mark.parametrize(
+    ("data", "field", "message"),
+    [
+        ({"title": 5}, "title", "Enter text."),
+        ({"starts_at": 1767225600}, "starts_at", "Enter text."),
+        ({"starts_at": "soon"}, "starts_at", "Enter a valid date/time."),
+        ({"monitors": "1"}, "monitors", "Enter a list of monitor IDs."),
+        ({"monitors": [True]}, "monitors", "Enter a list of monitor IDs."),
+        ({"monitors": []}, "monitors", "Choose at least one monitor."),
+        (
+            {"monitors": [999]},
+            "monitors",
+            "Select a valid choice. 999 is not one of the available choices.",
+        ),
+        ({"weekdays": "mon"}, "weekdays", 'Enter a list of days such as ["mon", "thu"].'),
+        (
+            {"repeat": "weekly", "weekdays": ["mon"], "start_time": "25:00", "end_time": "04:00"},
+            "start_time",
+            "Enter a valid time.",
+        ),
+        ({"colour": "blue"}, "colour", "Unknown setting."),
+    ],
+)
+def test_invalid_maintenance_windows_are_refused(api, monitor, data, field, message):
+    body = {
+        "title": "Upgrade",
+        "starts_at": "2030-01-05T02:00:00Z",
+        "ends_at": "2030-01-05T04:00:00Z",
+        "monitors": [monitor.pk],
+        **data,
+    }
+
+    response = api.post("maintenance-windows/", body)
+
+    assert response.status_code == 400
+    error = response.json()
+    assert error["error"] == "invalid"
+    assert message in error["fields"][field]
+    assert not MaintenanceWindow.objects.exists()
+
+
+def test_change_a_maintenance_window(api, user, monitor):
+    window = add_window(user, monitor)
+    later = (window.ends_at + timedelta(hours=1)).isoformat()
+
+    response = api.patch(f"maintenance-windows/{window.pk}/", {"title": "Longer", "ends_at": later})
+
+    assert response.status_code == 200
+    window.refresh_from_db()
+    assert window.title == "Longer"
+    assert window.ends_at.isoformat() == later
+    assert list(window.monitors.all()) == [monitor]  # left out, so kept
+
+
+def test_a_maintenance_window_can_be_sent_back_as_it_came(api, user, monitor):
+    window = add_window(user, monitor)
+    data = api.get(f"maintenance-windows/{window.pk}/").json()
+
+    response = api.patch(f"maintenance-windows/{window.pk}/", data)
+
+    assert response.status_code == 200
+    assert response.json() == {**data, "updated_at": response.json()["updated_at"]}
+
+
+def test_change_a_window_to_weekly(api, user, monitor):
+    window = add_window(user, monitor)
+    body = {"repeat": "weekly", "weekdays": ["sat"], "start_time": "22:00", "end_time": "23:00"}
+
+    response = api.patch(f"maintenance-windows/{window.pk}/", body)
+
+    assert response.status_code == 200
+    assert "starts_at" not in response.json()
+    window.refresh_from_db()
+    assert window.starts_at is not None  # kept, but no longer used
+
+
+def test_delete_a_maintenance_window(api, user, monitor):
+    window = add_window(user, monitor)
+
+    assert api.delete(f"maintenance-windows/{window.pk}/").status_code == 204
+
+    assert not MaintenanceWindow.objects.exists()
+    assert Monitor.objects.filter(pk=monitor.pk).exists()
+    assert api.get(f"maintenance-windows/{window.pk}/").status_code == 404

@@ -186,7 +186,19 @@ def test_url_without_scheme_becomes_https(logged_in):
         ({"type": "tcp", "host": "https://example.com", "port": "443"}, "host"),
         ({"type": "ssl", "host": "example.com", "cert_expiry_days": ""}, "cert_expiry_days"),
         ({"type": "ssl", "host": "example.com", "cert_expiry_days": "0"}, "cert_expiry_days"),
-        ({"type": "dns"}, "type"),
+        ({"type": "icmp"}, "type"),
+        ({"type": "dns", "host": ""}, "host"),
+        ({"type": "dns", "host": "93.184.216.34"}, "host"),
+        ({"type": "dns", "host": "example.com", "record_type": "SOA"}, "record_type"),
+        ({"type": "dns", "host": "example.com", "dns_server": "dns.example"}, "dns_server"),
+        (
+            {"type": "dns", "host": "example.com", "expected_answer": "example.net"},
+            "expected_answer",
+        ),
+        (
+            {"type": "dns", "host": "example.com", "record_type": "MX", "expected_answer": "x y z"},
+            "expected_answer",
+        ),
         ({"timeout_s": "60", "interval_s": "60"}, "timeout_s"),
         ({"headers_text": "no colon here"}, "headers_text"),
         ({"headers_text": "Host: evil.example"}, "headers_text"),
@@ -221,6 +233,37 @@ def test_create_ssl_monitor(logged_in):
     assert (monitor.host, monitor.port, monitor.cert_expiry_days) == ("example.com", 443, 21)
 
 
+def test_create_dns_monitor(logged_in):
+    data = form_data(
+        type="dns",
+        url="",
+        host="example.com",
+        record_type="MX",
+        dns_server=" 2606:4700:4700:0::1111 ",
+        expected_answer="10 mail.example.com",
+    )
+
+    logged_in.post(reverse("monitors:create"), data)
+
+    monitor = Monitor.objects.get()
+    assert (monitor.type, monitor.host, monitor.record_type) == ("dns", "example.com", "MX")
+    assert monitor.dns_server == "2606:4700:4700::1111"
+    assert monitor.expected_answer == "10 mail.example.com"
+    assert monitor.target == "example.com MX @2606:4700:4700::1111"
+
+
+def test_dns_monitor_page(logged_in, user):
+    monitor = Monitor.objects.create(
+        owner=user, name="Mail", type="dns", host="example.com", record_type="MX"
+    )
+
+    page = logged_in.get(reverse("monitors:detail", args=[monitor.pk])).content.decode()
+
+    assert ">example.com MX</p>" in page
+    assert "System default" in page  # no DNS server of its own
+    assert "Status code" not in page
+
+
 def test_fields_of_other_types_are_ignored(logged_in):
     # Their inputs are hidden, so an error there could not be seen.
     data = form_data(
@@ -232,6 +275,9 @@ def test_fields_of_other_types_are_ignored(logged_in):
         keyword="left over",
         headers_text="no colon here",
         cert_expiry_days="-5",
+        record_type="nonsense",
+        dns_server="not an address",
+        expected_answer="left over",
     )
 
     response = logged_in.post(reverse("monitors:create"), data)
@@ -240,6 +286,7 @@ def test_fields_of_other_types_are_ignored(logged_in):
     monitor = Monitor.objects.get()
     assert (monitor.url, monitor.keyword, monitor.headers) == ("", "", {})
     assert (monitor.expected_status, monitor.cert_expiry_days) == (200, 14)
+    assert (monitor.record_type, monitor.dns_server, monitor.expected_answer) == ("A", "", "")
 
 
 def test_switching_the_type_keeps_the_fields_of_the_old_one(logged_in, monitor):

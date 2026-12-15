@@ -1,0 +1,812 @@
+# The REST API of PulseWatch, version 1 (AGENTS.md 5.12). An installation serves this
+# document as JSON at /api/v1/openapi.json, with its own version in info.version.
+#
+# tests/openapi.py checks every answer of the API tests against it and treats every object
+# as closed: an answer with a key that is not described here fails the tests. Clients must
+# not do that: version 1 can get new keys, see "Compatibility" below.
+openapi: 3.1.0
+info:
+  title: PulseWatch API
+  version: "1"
+  license:
+    name: MIT
+    identifier: MIT
+  description: |
+    The REST API of one PulseWatch installation. Every request needs an API token, which
+    a user creates on their account page: `Authorization: Bearer pw_...`. A token acts with
+    the current role of its user: every role may read (GET), changes need an editor or an
+    administrator.
+
+    Bodies are JSON with `Content-Type: application/json`, except the YAML files of the
+    export and import. Times are ISO 8601 in UTC; a time without an offset that is sent
+    is read in the time zone of the installation. Keys, codes and values are English.
+    Errors have the form `{"error": "<code>", "detail": "<text>"}`; the code is stable,
+    the text is written in the language of the user and may change.
+
+    ## Compatibility
+
+    Within version 1, that is for every PulseWatch 1.x, changes only add: new addresses,
+    new keys in answers, new optional settings, new values of `type`, `error_type`,
+    `kind` and other codes, and new error codes. Clients ignore keys that they do not
+    know. A change that would break a client comes only with a new version of the API
+    under a new path.
+servers:
+  - url: /api/v1
+security:
+  - token: []
+tags:
+  - name: Monitors
+  - name: Incidents
+  - name: Notifications
+  - name: Maintenance
+  - name: API
+
+paths:
+  /:
+    get:
+      tags: [API]
+      operationId: getRoot
+      summary: Whether the token works, and whose it is
+      responses:
+        "200":
+          description: The token works.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Root"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        default: {$ref: "#/components/responses/Error"}
+
+  /openapi.json:
+    get:
+      tags: [API]
+      operationId: getOpenApi
+      summary: This document
+      responses:
+        "200":
+          description: The OpenAPI document of this installation.
+          content:
+            application/json:
+              schema: {type: object}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        default: {$ref: "#/components/responses/Error"}
+
+  /monitors/:
+    get:
+      tags: [Monitors]
+      operationId: listMonitors
+      summary: All monitors, by name
+      responses:
+        "200":
+          description: Every monitor.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [monitors]
+                properties:
+                  monitors:
+                    type: array
+                    items: {$ref: "#/components/schemas/Monitor"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        default: {$ref: "#/components/responses/Error"}
+    post:
+      tags: [Monitors]
+      operationId: createMonitor
+      summary: Add a monitor
+      description: |
+        Checked by the same rules as the monitor form. Settings that are left out get the
+        defaults of the form; `channels` left out means every active channel.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MonitorInput"}
+      responses:
+        "201":
+          description: The new monitor.
+          headers:
+            Location:
+              description: The address of the new monitor.
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Monitor"}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "415": {$ref: "#/components/responses/UnsupportedMediaType"}
+        default: {$ref: "#/components/responses/Error"}
+
+  /monitors/{id}/:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Monitors]
+      operationId: getMonitor
+      summary: One monitor
+      responses:
+        "200":
+          description: The monitor.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Monitor"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        default: {$ref: "#/components/responses/Error"}
+    patch:
+      tags: [Monitors]
+      operationId: updateMonitor
+      summary: Change a monitor
+      description: Settings that are left out keep their value.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MonitorInput"}
+      responses:
+        "200":
+          description: The changed monitor.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Monitor"}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "415": {$ref: "#/components/responses/UnsupportedMediaType"}
+        default: {$ref: "#/components/responses/Error"}
+    delete:
+      tags: [Monitors]
+      operationId: deleteMonitor
+      summary: Delete a monitor with its results and incidents
+      responses:
+        "204":
+          description: Deleted.
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        default: {$ref: "#/components/responses/Error"}
+
+  /monitors/{id}/check/:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags: [Monitors]
+      operationId: checkMonitor
+      summary: Check a monitor now
+      description: |
+        Within a few seconds of its last check, that check's result is returned instead.
+        During maintenance the result is stored but does not change the state.
+      responses:
+        "200":
+          description: The result and the monitor after it.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [result, monitor]
+                properties:
+                  result: {$ref: "#/components/schemas/CheckResult"}
+                  monitor: {$ref: "#/components/schemas/Monitor"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        default: {$ref: "#/components/responses/Error"}
+
+  /monitors/{id}/results/:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Monitors]
+      operationId: listMonitorResults
+      summary: The check results of a monitor, newest first
+      description: Raw results are kept 30 days unless the installation keeps them longer.
+      parameters:
+        - $ref: "#/components/parameters/Page"
+      responses:
+        "200":
+          description: One page of 100 results.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - properties:
+                      results:
+                        type: array
+                        items: {$ref: "#/components/schemas/CheckResult"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        default: {$ref: "#/components/responses/Error"}
+
+  /monitors/export/:
+    get:
+      tags: [Monitors]
+      operationId: exportMonitors
+      summary: All monitors as a YAML file
+      description: |
+        The file that the export on the dashboard gives: settings and the names of the
+        notification channels, never the values of custom headers or the channels
+        themselves.
+      responses:
+        "200":
+          description: The YAML file.
+          content:
+            application/yaml:
+              schema: {type: string}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        default: {$ref: "#/components/responses/Error"}
+
+  /monitors/import/:
+    post:
+      tags: [Monitors]
+      operationId: importMonitors
+      summary: Add and change monitors from a YAML file
+      description: |
+        The body is a file of the export, at most 1 MB and 500 monitors. Monitors are
+        matched by name. All of them are saved or none; no monitor is deleted.
+      parameters:
+        - name: dry_run
+          in: query
+          description: Only show what the import would do.
+          schema: {type: boolean, default: false}
+      requestBody:
+        required: true
+        content:
+          application/yaml:
+            schema: {type: string}
+      responses:
+        "200":
+          description: What the import did, or would do.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ImportResult"}
+        "400":
+          description: |
+            The file has errors and nothing was saved; or a parameter is not valid, then
+            with an error body.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/ImportResult"
+                  - $ref: "#/components/schemas/Error"
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        default: {$ref: "#/components/responses/Error"}
+
+  /incidents/:
+    get:
+      tags: [Incidents]
+      operationId: listIncidents
+      summary: Incidents, newest first
+      parameters:
+        - name: monitor
+          in: query
+          description: Only those of this monitor.
+          schema: {type: integer}
+        - name: open
+          in: query
+          description: Only open (true) or only closed (false) ones.
+          schema: {type: boolean}
+        - $ref: "#/components/parameters/Page"
+      responses:
+        "200":
+          description: One page of 100 incidents.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - properties:
+                      results:
+                        type: array
+                        items: {$ref: "#/components/schemas/Incident"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        default: {$ref: "#/components/responses/Error"}
+
+  /channels/:
+    get:
+      tags: [Notifications]
+      operationId: listChannels
+      summary: The notification channels, by name
+      description: Without their configuration, which holds addresses, tokens and URLs.
+      responses:
+        "200":
+          description: Every channel.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [channels]
+                properties:
+                  channels:
+                    type: array
+                    items: {$ref: "#/components/schemas/Channel"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        default: {$ref: "#/components/responses/Error"}
+
+  /maintenance-windows/:
+    get:
+      tags: [Maintenance]
+      operationId: listMaintenanceWindows
+      summary: All maintenance windows, by title
+      responses:
+        "200":
+          description: Every maintenance window, also those that are over.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [maintenance_windows]
+                properties:
+                  maintenance_windows:
+                    type: array
+                    items: {$ref: "#/components/schemas/MaintenanceWindow"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        default: {$ref: "#/components/responses/Error"}
+    post:
+      tags: [Maintenance]
+      operationId: createMaintenanceWindow
+      summary: Add a maintenance window
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MaintenanceWindowInput"}
+      responses:
+        "201":
+          description: The new maintenance window.
+          headers:
+            Location:
+              description: The address of the new maintenance window.
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MaintenanceWindow"}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "415": {$ref: "#/components/responses/UnsupportedMediaType"}
+        default: {$ref: "#/components/responses/Error"}
+
+  /maintenance-windows/{id}/:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Maintenance]
+      operationId: getMaintenanceWindow
+      summary: One maintenance window
+      responses:
+        "200":
+          description: The maintenance window.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MaintenanceWindow"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        default: {$ref: "#/components/responses/Error"}
+    patch:
+      tags: [Maintenance]
+      operationId: updateMaintenanceWindow
+      summary: Change a maintenance window
+      description: Settings that are left out keep their value.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MaintenanceWindowInput"}
+      responses:
+        "200":
+          description: The changed maintenance window.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MaintenanceWindow"}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "415": {$ref: "#/components/responses/UnsupportedMediaType"}
+        default: {$ref: "#/components/responses/Error"}
+    delete:
+      tags: [Maintenance]
+      operationId: deleteMaintenanceWindow
+      summary: Delete a maintenance window
+      description: Its monitors stay and are checked as usual again.
+      responses:
+        "204":
+          description: Deleted.
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        default: {$ref: "#/components/responses/Error"}
+
+components:
+  securitySchemes:
+    token:
+      type: http
+      scheme: bearer
+      description: An API token of the account page, `pw_` and 43 more characters.
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: {type: integer}
+    Page:
+      name: page
+      in: query
+      description: The number of the page, from 1. A page past the last one is a 404.
+      schema: {type: integer, minimum: 1, default: 1}
+
+  responses:
+    Error:
+      description: An error.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    BadRequest:
+      description: "`invalid_json` or `invalid_parameter`."
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    Invalid:
+      description: |
+        `invalid`: `fields` maps each setting with a problem (or `__all__`) to its
+        messages. Also `invalid_json`.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    Unauthorized:
+      description: "`unauthorized`: no token, or one that is not valid."
+      headers:
+        WWW-Authenticate:
+          schema: {type: string}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    Forbidden:
+      description: "`forbidden`: the role of the user may only read."
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    NotFound:
+      description: "`not_found`."
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    UnsupportedMediaType:
+      description: "`unsupported_media_type`: the body is not sent as application/json."
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+
+  schemas:
+    Error:
+      type: object
+      required: [error, detail]
+      properties:
+        error:
+          type: string
+          description: |
+            unauthorized, forbidden, not_found, method_not_allowed,
+            unsupported_media_type, invalid_json, invalid_parameter, invalid or
+            server_error.
+        detail:
+          type: string
+          description: For people, in the language of the user.
+        fields:
+          type: object
+          description: With `invalid`.
+          additionalProperties:
+            type: array
+            items: {type: string}
+
+    Root:
+      type: object
+      required: [version, user]
+      properties:
+        version:
+          type: string
+          description: The version of PulseWatch.
+        user:
+          type: object
+          required: [username, role]
+          properties:
+            username: {type: string}
+            role: {$ref: "#/components/schemas/Role"}
+
+    Role:
+      type: string
+      enum: [admin, editor, viewer]
+
+    MonitorType:
+      type: string
+      enum: [http, keyword, tcp, ssl, dns]
+
+    ErrorType:
+      type: string
+      enum: [timeout, dns, tls, refused, status, keyword, blocked, cert_expiring, dns_mismatch]
+
+    Time:
+      type: string
+      format: date-time
+
+    MonitorSettings:
+      type: object
+      description: |
+        The settings of a monitor. Which of them a monitor has depends on its type:
+        `url`, `method`, `expected_status` and `body` for http and keyword, `keyword` for
+        keyword, `host` and `port` for tcp and ssl, `cert_expiry_days` for ssl, `host`,
+        `record_type`, `dns_server` and `expected_answer` for dns.
+      properties:
+        name: {type: string, maxLength: 100}
+        type: {$ref: "#/components/schemas/MonitorType"}
+        url: {type: string, description: "http and keyword: the address to request."}
+        method: {type: string, enum: [GET, HEAD, POST]}
+        expected_status: {type: integer, minimum: 100, maximum: 599}
+        keyword:
+          type: string
+          description: "keyword: the text that the answer must contain."
+        body: {type: string, description: "The body of a POST request."}
+        host:
+          type: string
+          description: "tcp and ssl: the host to connect to. dns: the name to look up."
+        port: {type: [integer, "null"], minimum: 1, maximum: 65535}
+        cert_expiry_days:
+          type: integer
+          minimum: 1
+          description: "ssl: fails this many days before the certificate expires."
+        record_type: {type: string, enum: [A, AAAA, CNAME, MX, NS, TXT]}
+        dns_server:
+          type: string
+          description: "dns: the IP address of the server to ask; empty for the system's."
+        expected_answer:
+          type: string
+          description: "dns: fails unless one of the records is this value; empty for any."
+        interval_s: {type: integer, minimum: 30}
+        timeout_s: {type: integer, minimum: 1}
+        fail_threshold: {type: integer, minimum: 1}
+        recover_threshold: {type: integer, minimum: 1}
+
+    Monitor:
+      allOf:
+        - $ref: "#/components/schemas/MonitorSettings"
+        - type: object
+          required:
+            - id
+            - name
+            - type
+            - interval_s
+            - timeout_s
+            - fail_threshold
+            - recover_threshold
+            - channels
+            - paused
+            - state
+            - in_maintenance
+            - last_checked_at
+            - next_check_at
+            - created_at
+            - updated_at
+          properties:
+            id: {type: integer}
+            header_names:
+              type: array
+              items: {type: string}
+              description: "http and keyword: the names of the custom headers, never their values."
+            channels:
+              type: array
+              items: {type: integer}
+              description: The IDs of the notification channels.
+            paused: {type: boolean}
+            state: {type: string, enum: [unknown, up, down, paused]}
+            in_maintenance:
+              type: boolean
+              description: Whether a maintenance window holds its checks now.
+            last_checked_at:
+              oneOf: [{$ref: "#/components/schemas/Time"}, {type: "null"}]
+            next_check_at:
+              oneOf: [{$ref: "#/components/schemas/Time"}, {type: "null"}]
+              description: Null while it is paused.
+            cert_expires_at:
+              oneOf: [{$ref: "#/components/schemas/Time"}, {type: "null"}]
+              description: "ssl: as the last check saw it; null without a trusted certificate."
+            created_at: {$ref: "#/components/schemas/Time"}
+            updated_at: {$ref: "#/components/schemas/Time"}
+
+    MonitorInput:
+      allOf:
+        - $ref: "#/components/schemas/MonitorSettings"
+        - type: object
+          description: |
+            Keys that an answer has but that cannot be set, such as `id` or `state`, may be
+            sent back unchanged; they are ignored. Any other unknown key is an error.
+          properties:
+            channels:
+              type: array
+              items: {type: integer}
+            headers:
+              type: object
+              additionalProperties: {type: string}
+              description: |
+                http and keyword: custom headers, which replace the current ones. They are
+                stored encrypted and never returned.
+            paused: {type: boolean}
+
+    CheckResult:
+      type: object
+      required: [id, checked_at, ok, status_code, response_ms, error_type, error_detail]
+      properties:
+        id: {type: integer}
+        checked_at: {$ref: "#/components/schemas/Time"}
+        ok: {type: boolean}
+        status_code: {type: [integer, "null"]}
+        response_ms: {type: [integer, "null"]}
+        error_type:
+          oneOf: [{$ref: "#/components/schemas/ErrorType"}, {type: "null"}]
+        error_detail: {type: [string, "null"]}
+
+    Incident:
+      type: object
+      required:
+        - id
+        - monitor
+        - cause
+        - cause_detail
+        - started_at
+        - detected_at
+        - last_failure_at
+        - resolved_at
+        - duration_s
+      properties:
+        id: {type: integer}
+        monitor:
+          type: object
+          required: [id, name]
+          properties:
+            id: {type: integer}
+            name: {type: string}
+        cause: {$ref: "#/components/schemas/ErrorType"}
+        cause_detail: {type: [string, "null"]}
+        started_at:
+          $ref: "#/components/schemas/Time"
+          description: When the first failed check of the outage ran.
+        detected_at:
+          $ref: "#/components/schemas/Time"
+          description: When the monitor went down.
+        last_failure_at: {$ref: "#/components/schemas/Time"}
+        resolved_at:
+          oneOf: [{$ref: "#/components/schemas/Time"}, {type: "null"}]
+          description: Null while it is open.
+        duration_s: {type: integer}
+
+    Channel:
+      type: object
+      required: [id, name, kind, language, active, monitors]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        kind: {type: string, enum: [email, webhook, telegram, discord, slack]}
+        language: {type: string, enum: [en, tr]}
+        active: {type: boolean}
+        monitors:
+          type: array
+          items: {type: integer}
+
+    Page:
+      type: object
+      required: [count, next, previous, results]
+      properties:
+        count: {type: integer}
+        next: {type: [string, "null"], description: The address of the next page.}
+        previous: {type: [string, "null"]}
+        results: {type: array}
+
+    ImportResult:
+      type: object
+      required: [ok, applied, errors, monitors]
+      properties:
+        ok: {type: boolean, description: Whether the file has no errors.}
+        applied: {type: boolean, description: Whether the monitors were saved.}
+        errors:
+          type: array
+          items: {type: string}
+          description: Errors of the file as a whole.
+        monitors:
+          type: array
+          items:
+            type: object
+            required: [name, action, changes, errors]
+            properties:
+              name: {type: string}
+              action: {type: string, enum: [add, change, keep, error]}
+              changes:
+                type: array
+                items: {type: string}
+                description: The settings that change.
+              errors:
+                type: array
+                items: {type: string}
+
+    Weekday:
+      type: string
+      enum: [mon, tue, wed, thu, fri, sat, sun]
+
+    ClockTime:
+      type: string
+      pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+      description: Hours and minutes, in the time zone of the installation.
+
+    MaintenanceWindowSettings:
+      type: object
+      description: |
+        During a maintenance window its monitors are not checked: they cannot go down
+        and send no notifications. A window happens `once`, from `starts_at` until
+        `ends_at`, or `weekly` on `weekdays` from `start_time` until `end_time`; an end
+        time before the start time is on the next day.
+      properties:
+        title:
+          type: string
+          maxLength: 120
+          description: Status pages show it to their visitors.
+        repeat: {type: string, enum: [once, weekly]}
+        starts_at:
+          oneOf: [{$ref: "#/components/schemas/Time"}, {type: "null"}]
+          description: once.
+        ends_at:
+          oneOf: [{$ref: "#/components/schemas/Time"}, {type: "null"}]
+          description: once.
+        weekdays:
+          type: array
+          items: {$ref: "#/components/schemas/Weekday"}
+          description: weekly.
+        start_time:
+          oneOf: [{$ref: "#/components/schemas/ClockTime"}, {type: "null"}]
+          description: weekly.
+        end_time:
+          oneOf: [{$ref: "#/components/schemas/ClockTime"}, {type: "null"}]
+          description: weekly.
+        monitors:
+          type: array
+          items: {type: integer}
+          minItems: 1
+          description: The IDs of its monitors.
+
+    MaintenanceWindow:
+      allOf:
+        - $ref: "#/components/schemas/MaintenanceWindowSettings"
+        - type: object
+          description: Has only the times of its kind of `repeat`.
+          required: [id, title, repeat, monitors, active, next_period, created_at, updated_at]
+          properties:
+            id: {type: integer}
+            time_zone:
+              type: string
+              description: "weekly: the time zone of `start_time` and `end_time`."
+            active:
+              type: boolean
+              description: Whether it holds the checks of its monitors now.
+            next_period:
+              description: The time that runs now or comes next; null once it is over.
+              oneOf:
+                - type: "null"
+                - type: object
+                  required: [starts_at, ends_at]
+                  properties:
+                    starts_at: {$ref: "#/components/schemas/Time"}
+                    ends_at: {$ref: "#/components/schemas/Time"}
+            created_at: {$ref: "#/components/schemas/Time"}
+            updated_at: {$ref: "#/components/schemas/Time"}
+
+    MaintenanceWindowInput:
+      allOf:
+        - $ref: "#/components/schemas/MaintenanceWindowSettings"
+        - type: object
+          description: |
+            A new window is `once` unless `repeat` says otherwise. The times of the other
+            kind are kept but not used. Keys of an answer that cannot be set may be sent
+            back unchanged; any other unknown key is an error.

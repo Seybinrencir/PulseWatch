@@ -34,7 +34,8 @@ def test_engine_never_imports_django_or_other_apps():
 
 def test_engine_imports_without_django_settings():
     code = (
-        "import sys, pulsewatch.engine.http, pulsewatch.engine.ssl, pulsewatch.engine.tcp; "
+        "import sys, pulsewatch.engine.dns, pulsewatch.engine.http, pulsewatch.engine.ssl, "
+        "pulsewatch.engine.tcp; "
         "sys.exit(1 if 'django' in sys.modules else 0)"
     )
     env = {k: v for k, v in os.environ.items() if k != "DJANGO_SETTINGS_MODULE"}

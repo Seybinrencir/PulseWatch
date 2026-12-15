@@ -103,16 +103,63 @@ def test_export(user, monitor, make_channel):
     }
 
 
+def test_dns_monitors_in_the_export(user):
+    Monitor.objects.create(owner=user, name="A", type="dns", host="example.com")
+    Monitor.objects.create(
+        owner=user,
+        name="MX",
+        type="dns",
+        host="example.com",
+        record_type="MX",
+        dns_server="9.9.9.9",
+        expected_answer="10 mail.example.com",
+    )
+
+    monitors = yaml.safe_load(transfer.export_yaml())["monitors"]
+
+    settings = [
+        {key: value for key, value in entry.items() if key not in ("interval_s", "timeout_s")}
+        for entry in monitors
+    ]
+    assert [entry for entry in settings if entry["name"] == "A"] == [
+        {
+            "name": "A",
+            "type": "dns",
+            "host": "example.com",
+            "record_type": "A",
+            "fail_threshold": 3,
+            "recover_threshold": 1,
+            "paused": False,
+            "channels": [],
+        }
+    ]
+    mx = next(entry for entry in monitors if entry["name"] == "MX")
+    assert (mx["dns_server"], mx["expected_answer"]) == ("9.9.9.9", "10 mail.example.com")
+
+
 def test_an_export_imports_without_changes(user, monitor, make_channel):
     make_channel("email", monitors=[monitor])
     Monitor.objects.create(
         owner=user, name="Cert", type="ssl", host="example.com", port=443, is_active=False
     )
+    Monitor.objects.create(
+        owner=user,
+        name="Records",
+        type="dns",
+        host="example.com",
+        record_type="TXT",
+        dns_server="9.9.9.9",
+        expected_answer="v=spf1 -all",
+    )
 
     result = plan(transfer.export_yaml(), user)
 
     assert result.ok
-    assert entries(result) == [("Cert", "keep", [], []), ("Example", "keep", [], [])]
+    assert entries(result) == [
+        ("Cert", "keep", [], []),
+        ("Example", "keep", [], []),
+        ("Records", "keep", [], []),
+    ]
 
 
 def test_the_export_page(client, monitor, make_user):

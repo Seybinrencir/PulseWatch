@@ -22,11 +22,16 @@
     {% include "partials/field.html" with field=form.type %}
     <div data-show-when-type="http keyword">{% include "partials/field.html" with field=form.url %}</div>
     <div data-show-when-type="keyword">{% include "partials/field.html" with field=form.keyword %}</div>
-    <div data-show-when-type="tcp ssl" class="grid gap-4 sm:grid-cols-2">
-      {% include "partials/field.html" with field=form.host %}
-      {% include "partials/field.html" with field=form.port %}
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div data-show-when-type="tcp ssl dns">{% include "partials/field.html" with field=form.host %}</div>
+      <div data-show-when-type="tcp ssl">{% include "partials/field.html" with field=form.port %}</div>
+      <div data-show-when-type="dns">{% include "partials/field.html" with field=form.record_type %}</div>
     </div>
     <div data-show-when-type="ssl">{% include "partials/field.html" with field=form.cert_expiry_days %}</div>
+    <div data-show-when-type="dns" class="space-y-4">
+      {% include "partials/field.html" with field=form.expected_answer %}
+      {% include "partials/field.html" with field=form.dns_server %}
+    </div>
   </fieldset>
 
   <fieldset class="space-y-4">

@@ -1,5 +1,8 @@
 {% load i18n percent %}
 <section id="results-section" class="mt-6" aria-live="polite">
+  {% if maintenance_end %}
+    <div class="alert alert-maintenance mb-4">{% if user.can_edit %}{% blocktranslate with end=maintenance_end|date:"SHORT_DATETIME_FORMAT" %}In maintenance until {{ end }}: scheduled checks are off, and results of “Check now” do not change the state.{% endblocktranslate %}{% else %}{% blocktranslate with end=maintenance_end|date:"SHORT_DATETIME_FORMAT" %}In maintenance until {{ end }} and not checked.{% endblocktranslate %}{% endif %}</div>
+  {% endif %}
   <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
     <div class="card p-4">
       <div class="text-xs text-slate-500">{% translate "Status" %}</div>

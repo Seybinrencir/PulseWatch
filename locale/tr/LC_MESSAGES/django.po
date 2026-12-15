@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PulseWatch\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 12:06+0000\n"
+"POT-Creation-Date: 2026-12-15 16:59+0000\n"
 "Language: tr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -222,6 +222,9 @@ msgstr "Engellenen hedef"
 msgid "Certificate expires soon"
 msgstr "Sertifikanın süresi dolmak üzere"
 
+msgid "Unexpected DNS answer"
+msgstr "Beklenmeyen DNS yanıtı"
+
 msgid "monitor"
 msgstr "monitör"
 
@@ -275,6 +278,9 @@ msgstr "günlük istatistikler"
 msgid "%(number)s%%"
 msgstr "%%%(number)s"
 
+msgid "Something went wrong on the server."
+msgstr "Sunucuda bir hata oluştu."
+
 msgid "Incidents"
 msgstr "Olaylar"
 
@@ -319,6 +325,15 @@ msgstr "true ya da false girin."
 
 msgid "Unknown setting."
 msgstr "Bilinmeyen ayar."
+
+msgid "Enter text."
+msgstr "Metin girin."
+
+msgid "Enter a list of days such as [\"mon\", \"thu\"]."
+msgstr "[\"mon\", \"thu\"] gibi bir gün listesi girin."
+
+msgid "Enter a list of monitor IDs."
+msgstr "Monitör kimliklerinden (ID) oluşan bir liste girin."
 
 #, python-format
 msgid "“%(name)s” is not a valid header name."
@@ -374,8 +389,8 @@ msgstr "Bu metin yoksa kontrol başarısız olur (büyük/küçük harf duyarlı
 msgid "Sent only with POST requests."
 msgstr "Yalnızca POST isteklerinde gönderilir."
 
-msgid "A host name or an IP address."
-msgstr "Sunucu adı veya IP adresi."
+msgid "A host name or an IP address. For DNS records, the name to look up."
+msgstr "Sunucu adı veya IP adresi. DNS kayıtları için sorgulanacak ad."
 
 msgid "For SSL certificates, empty means 443."
 msgstr "SSL sertifikaları için boş bırakılırsa 443 kullanılır."
@@ -384,6 +399,17 @@ msgid "The check fails when the certificate expires in fewer days than this."
 msgstr ""
 "Sertifikanın süresinin dolmasına bundan az gün kaldığında kontrol başarısız "
 "olur."
+
+msgid ""
+"The IP address of the DNS server to ask. Empty: the DNS servers of the "
+"system that PulseWatch runs on."
+msgstr ""
+"Sorulacak DNS sunucusunun IP adresi. Boş bırakılırsa PulseWatch'ın çalıştığı "
+"sistemin DNS sunucuları kullanılır."
+
+msgid "Optional. The check fails unless one of the records is this value."
+msgstr ""
+"İsteğe bağlı. Kayıtlardan biri bu değer değilse kontrol başarısız olur."
 
 msgid "At least 30 seconds."
 msgstr "En az 30 saniye."
@@ -417,8 +443,64 @@ msgstr "Bir dosya seçin."
 msgid "If this is empty, the host name is used."
 msgstr "Boş bırakılırsa sunucu adı kullanılır."
 
+msgid "Days"
+msgstr "Günler"
+
+msgid "The days on which it starts."
+msgstr "Başladığı günler."
+
+msgid ""
+"They are not checked during the window, so they cannot go down and send no "
+"notification. The time does not count against their uptime."
+msgstr ""
+"Pencere boyunca kontrol edilmezler; bu yüzden çökmüş sayılmazlar ve bildirim "
+"göndermezler. Bu süre erişilebilirliklerini düşürmez."
+
+msgid "When"
+msgstr "Ne zaman"
+
+msgid "Start"
+msgstr "Başlangıç"
+
+msgid "End"
+msgstr "Bitiş"
+
+msgid "From"
+msgstr "Başlangıç saati"
+
+msgid "Until"
+msgstr "Bitiş saati"
+
+msgid "An earlier time than the start is on the next day."
+msgstr "Başlangıçtan önceki bir saat ertesi güne düşer."
+
+msgid "Choose at least one monitor."
+msgstr "En az bir monitör seçin."
+
 msgid "Enter only a host name or an IP address, e.g. example.com."
 msgstr "Yalnızca sunucu adı veya IP adresi girin, örn. example.com."
+
+msgid "Enter an IP address, e.g. 9.9.9.9."
+msgstr "Bir IP adresi girin, örn. 9.9.9.9."
+
+msgid "Enter an IPv4 address, e.g. 93.184.216.34."
+msgstr "Bir IPv4 adresi girin, örn. 93.184.216.34."
+
+msgid "Enter an IPv6 address, e.g. 2001:db8::1."
+msgstr "Bir IPv6 adresi girin, örn. 2001:db8::1."
+
+msgid "Enter a host name, e.g. www.example.com."
+msgstr "Bir sunucu adı girin, örn. www.example.com."
+
+msgid "Enter a host name, with or without its preference: 10 mail.example.com."
+msgstr ""
+"Öncelik değeriyle ya da onsuz bir sunucu adı girin: 10 mail.example.com."
+
+msgid "Enter a host name, e.g. ns1.example.com."
+msgstr "Bir sunucu adı girin, örn. ns1.example.com."
+
+msgid "Enter the text of the record."
+msgstr "Kaydın metnini girin."
 
 msgid "HTTP(S)"
 msgstr "HTTP(S)"
@@ -431,6 +513,9 @@ msgstr "TCP portu"
 
 msgid "SSL certificate"
 msgstr "SSL sertifikası"
+
+msgid "DNS record"
+msgstr "DNS kaydı"
 
 msgid "Unknown"
 msgstr "Bilinmiyor"
@@ -480,6 +565,15 @@ msgstr "süre dolmadan önce uyar (gün)"
 msgid "certificate expires at"
 msgstr "sertifika bitiş tarihi"
 
+msgid "record type"
+msgstr "kayıt türü"
+
+msgid "DNS server"
+msgstr "DNS sunucusu"
+
+msgid "expected answer"
+msgstr "beklenen yanıt"
+
 msgid "check interval (seconds)"
 msgstr "kontrol aralığı (saniye)"
 
@@ -518,6 +612,67 @@ msgstr "Bu monitör türü için sunucu gereklidir."
 
 msgid "A port is required for TCP monitors."
 msgstr "TCP monitörleri için port gereklidir."
+
+msgid "Enter the domain name to look up, not an IP address."
+msgstr "IP adresi değil, sorgulanacak alan adını girin."
+
+msgid "Once"
+msgstr "Bir kez"
+
+msgid "Every week"
+msgstr "Her hafta"
+
+msgid "title"
+msgstr "başlık"
+
+msgid "Status pages show it to their visitors, for example “Database upgrade”."
+msgstr ""
+"Durum sayfaları bunu ziyaretçilerine gösterir, örneğin “Veritabanı "
+"güncellemesi”."
+
+msgid "repeat"
+msgstr "tekrar"
+
+msgid "starts at"
+msgstr "başlangıç zamanı"
+
+msgid "ends at"
+msgstr "bitiş zamanı"
+
+msgid "weekdays"
+msgstr "haftanın günleri"
+
+msgid "start time"
+msgstr "başlangıç saati"
+
+msgid "end time"
+msgstr "bitiş saati"
+
+msgid "maintenance window"
+msgstr "bakım penceresi"
+
+msgid "maintenance windows"
+msgstr "bakım pencereleri"
+
+msgid "This field is required."
+msgstr "Bu alan zorunludur."
+
+msgid "The end must be after the start."
+msgstr "Bitiş, başlangıçtan sonra olmalıdır."
+
+msgid "Choose at least one day."
+msgstr "En az bir gün seçin."
+
+msgid "The end must differ from the start."
+msgstr "Bitiş, başlangıçtan farklı olmalıdır."
+
+#, python-format
+msgid "Every day, %(times)s"
+msgstr "Her gün, %(times)s"
+
+#, python-format
+msgid "Every %(days)s, %(times)s"
+msgstr "Her %(days)s, %(times)s"
 
 msgid "This is not a valid YAML file."
 msgstr "Bu geçerli bir YAML dosyası değil."
@@ -592,6 +747,18 @@ msgid "Import done: %(added)d added, %(changed)d changed, %(kept)d unchanged."
 msgstr ""
 "İçe aktarma tamamlandı: %(added)d eklendi, %(changed)d değiştirildi, "
 "%(kept)d değişmedi."
+
+#, python-format
+msgid "Maintenance window “%(title)s” saved."
+msgstr "“%(title)s” bakım penceresi kaydedildi."
+
+#, python-format
+msgid "Maintenance window “%(title)s” added."
+msgstr "“%(title)s” bakım penceresi eklendi."
+
+#, python-format
+msgid "Maintenance window “%(title)s” deleted."
+msgstr "“%(title)s” bakım penceresi silindi."
 
 msgid "Notifications"
 msgstr "Bildirimler"
@@ -830,9 +997,6 @@ msgid "When this is off, visitors need a private link."
 msgstr ""
 "Kapalıyken ziyaretçiler sayfayı yalnızca özel bir bağlantıyla açabilir."
 
-msgid "title"
-msgstr "başlık"
-
 msgid "address"
 msgstr "adres"
 
@@ -877,6 +1041,9 @@ msgstr "Pano"
 
 msgid "Main"
 msgstr "Ana menü"
+
+msgid "Maintenance"
+msgstr "Bakım"
 
 msgid "Users"
 msgstr "Kullanıcılar"
@@ -947,6 +1114,18 @@ msgid "%(counter)s day"
 msgid_plural "%(counter)s days"
 msgstr[0] "%(counter)s gün"
 msgstr[1] "%(counter)s gün"
+
+msgid "Record type"
+msgstr "Kayıt türü"
+
+msgid "System default"
+msgstr "Sistem varsayılanı"
+
+msgid "Expected answer"
+msgstr "Beklenen yanıt"
+
+msgid "Any"
+msgstr "Herhangi biri"
 
 msgid "Interval"
 msgstr "Aralık"
@@ -1066,6 +1245,84 @@ msgstr "Tüm monitörler, bir YAML dosyası olarak"
 msgid "Export"
 msgstr "Dışa aktar"
 
+msgid "Delete maintenance window"
+msgstr "Bakım penceresini sil"
+
+msgid ""
+"Its monitors stay and are checked as usual again. This cannot be undone."
+msgstr ""
+"Monitörleri silinmez ve yeniden her zamanki gibi kontrol edilir. Bu işlem "
+"geri alınamaz."
+
+msgid "Edit maintenance window"
+msgstr "Bakım penceresini düzenle"
+
+msgid "Add maintenance window"
+msgstr "Bakım penceresi ekle"
+
+msgid "Maintenance windows"
+msgstr "Bakım pencereleri"
+
+#, python-format
+msgid "Times are in the %(TIME_ZONE)s time zone."
+msgstr "Saat dilimi: %(TIME_ZONE)s."
+
+msgid "No monitors yet."
+msgstr "Henüz monitör yok."
+
+#, python-format
+msgid ""
+"During a maintenance window its monitors are not checked: they cannot go "
+"down and send no notifications, and the time does not count against their "
+"uptime. Times are in the %(TIME_ZONE)s time zone."
+msgstr ""
+"Bakım penceresi boyunca monitörleri kontrol edilmez: çökmüş sayılmazlar, "
+"bildirim göndermezler ve bu süre erişilebilirliklerini düşürmez. Saat "
+"dilimi: %(TIME_ZONE)s."
+
+msgid "Title"
+msgstr "Başlık"
+
+msgid "Status"
+msgstr "Durum"
+
+msgid "Actions"
+msgstr "İşlemler"
+
+msgid "Over"
+msgstr "Bitti"
+
+msgid "Ongoing"
+msgstr "Sürüyor"
+
+#, python-format
+msgid "until %(end)s"
+msgstr "bitiş: %(end)s"
+
+msgid "Planned"
+msgstr "Planlandı"
+
+#, python-format
+msgid "next on %(start)s"
+msgstr "sonraki: %(start)s"
+
+msgid "No maintenance windows yet."
+msgstr "Henüz bakım penceresi yok."
+
+msgid ""
+"Plan work on your services ahead, so that it is not reported as an outage."
+msgstr ""
+"Hizmetlerinizdeki çalışmaları önceden planlayın; böylece kesinti olarak "
+"bildirilmezler."
+
+msgid "Maintenance now"
+msgstr "Şu an bakımda"
+
+#, python-format
+msgid "“%(title)s” runs until %(end)s; its monitors are not checked."
+msgstr ""
+"“%(title)s” %(end)s saatine kadar sürüyor; monitörleri kontrol edilmiyor."
+
 msgid "Open incidents"
 msgstr "Açık olaylar"
 
@@ -1078,26 +1335,17 @@ msgstr "Süre"
 msgid "Name"
 msgstr "Ad"
 
-msgid "Status"
-msgstr "Durum"
-
 msgid "Last check"
 msgstr "Son kontrol"
 
 msgid "Response"
 msgstr "Yanıt"
 
-msgid "Actions"
-msgstr "İşlemler"
-
 msgid "Recent incidents"
 msgstr "Son olaylar"
 
 msgid "Resolved"
 msgstr "Çözüldü"
-
-msgid "No monitors yet."
-msgstr "Henüz monitör yok."
 
 msgid "Add a website or API and PulseWatch checks it for you."
 msgstr "Bir web sitesi veya API ekleyin, PulseWatch sizin için kontrol etsin."
@@ -1136,6 +1384,18 @@ msgstr "Bu dönemde başarılı kontrol yok."
 msgid "Not checked yet"
 msgstr "Henüz kontrol edilmedi"
 
+#, python-format
+msgid ""
+"In maintenance until %(end)s: scheduled checks are off, and results of "
+"“Check now” do not change the state."
+msgstr ""
+"%(end)s saatine kadar bakımda: zamanlanmış kontroller kapalı ve “Şimdi "
+"kontrol et” sonuçları durumu değiştirmez."
+
+#, python-format
+msgid "In maintenance until %(end)s and not checked."
+msgstr "%(end)s saatine kadar bakımda ve kontrol edilmiyor."
+
 msgid "Uptime (24 h)"
 msgstr "Erişilebilirlik (24 sa)"
 
@@ -1150,9 +1410,6 @@ msgstr "Ort. yanıt (24 sa)"
 
 msgid "Checks (24 h)"
 msgstr "Kontroller (24 sa)"
-
-msgid "Ongoing"
-msgstr "Sürüyor"
 
 msgid "Check history"
 msgstr "Kontrol geçmişi"
@@ -1414,9 +1671,6 @@ msgstr ""
 msgid "Create a new link"
 msgstr "Yeni bağlantı oluştur"
 
-msgid "Title"
-msgstr "Başlık"
-
 msgid "Visible to"
 msgstr "Kimler görebilir"
 
@@ -1458,8 +1712,15 @@ msgstr "Bazı hizmetler çalışmıyor"
 msgid "All services are down"
 msgstr "Hiçbir hizmet çalışmıyor"
 
+msgid "Maintenance is in progress"
+msgstr "Bakım çalışması sürüyor"
+
 msgid "No current data"
 msgstr "Güncel veri yok"
+
+#, python-format
+msgid "Affects: %(names)s"
+msgstr "Etkilenenler: %(names)s"
 
 msgid "Service"
 msgstr "Hizmet"

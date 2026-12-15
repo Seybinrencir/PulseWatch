@@ -17,6 +17,7 @@ from pulsewatch.accounts.permissions import editor_required
 from pulsewatch.checks.charts import uptime_bar
 from pulsewatch.checks.history import HISTORY_DAYS, daily_history
 from pulsewatch.incidents.models import Incident
+from pulsewatch.monitors.maintenance import of_monitors
 from pulsewatch.monitors.models import Monitor
 
 from . import access
@@ -59,6 +60,7 @@ def _ask_for_token(request: HttpRequest, page: StatusPage) -> HttpResponse:
 
 def _status(page: StatusPage) -> dict[str, Any]:
     monitors = list(page.shown_monitors())
+    maintenance = of_monitors(monitors)
     history = daily_history([monitor.pk for monitor in monitors])
     since = timezone.now() - timedelta(days=HISTORY_DAYS)
     incidents = (
@@ -70,20 +72,32 @@ def _status(page: StatusPage) -> dict[str, Any]:
         .order_by(F("resolved_at").desc(nulls_first=True), "-started_at")[:RECENT_INCIDENTS]
     )
     return {
-        "overall": _overall([monitor.state for monitor in monitors]),
+        "overall": _overall(monitors),
         "services": [(monitor, uptime_bar(history[monitor.pk])) for monitor in monitors],
+        # Only the names of the monitors on this page: a window may affect others too.
+        "maintenance": [
+            (period, [monitor.name for monitor in affected]) for period, affected in maintenance
+        ],
         "incidents": incidents,
         "days": HISTORY_DAYS,
         "now": timezone.now(),
     }
 
 
-def _overall(states: list[str]) -> str:
-    """up, partial, down or unknown. Paused monitors do not count, and neither do new ones
-    as long as another monitor has a result."""
-    active = {state for state in states if state != Monitor.State.PAUSED}
+def _overall(monitors: list[Monitor]) -> str:
+    """up, partial, down, maintenance or unknown. Paused monitors do not count, and neither
+    do new ones as long as another monitor has a result. A monitor in maintenance is not
+    down: if no other one is, the page says that maintenance is going on."""
+    maintenance = any(monitor.in_maintenance for monitor in monitors)
+    active = {
+        monitor.state
+        for monitor in monitors
+        if monitor.state != Monitor.State.PAUSED and not monitor.in_maintenance
+    }
     if Monitor.State.DOWN in active:
-        return "down" if active == {Monitor.State.DOWN} else "partial"
+        return "down" if active == {Monitor.State.DOWN} and not maintenance else "partial"
+    if maintenance:
+        return "maintenance"
     return "up" if Monitor.State.UP in active else "unknown"
 
 

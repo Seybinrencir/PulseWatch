@@ -1,8 +1,9 @@
 """Outbound request guard (SSRF protection), see AGENTS.md 5.3.
 
 Every HTTP check and every outbound notification request goes through `guarded_request`,
-every TCP and SSL check through `guarded_connect`. Never call httpx or open a socket
-directly for a user-supplied target.
+every TCP and SSL check through `guarded_connect`, and the DNS server that a DNS check
+names through `guarded_nameserver`. Never call httpx or open a socket directly for a
+user-supplied target.
 
 How a request is guarded:
 
@@ -17,7 +18,9 @@ How a request is guarded:
    the timeout.
 
 A plain connection is guarded by steps 2 and 3 alone: the caller gets a socket that is
-connected to the validated IP.
+connected to the validated IP. A DNS server must be given as an IP address, which is
+checked as in step 2. The system's own DNS servers are not checked: every lookup above
+uses them too.
 
 Errors are raised as `FetchError` with an `ErrorType` code and a short English detail
 that never contains the URL path or query (they can hold secrets such as bot tokens).
@@ -321,6 +324,26 @@ def guarded_connect(
 def _open_socket(ip: IPAddress, port: int, timeout_s: float) -> socket.socket:
     # An IP address, never a name: nothing is resolved a second time here.
     return socket.create_connection((str(ip), port), timeout=timeout_s)
+
+
+# --- DNS server ---------------------------------------------------------------------
+
+
+def guarded_nameserver(address: str, policy: NetPolicy) -> str:
+    """The DNS server that a DNS check asks, as a normalized IP address.
+
+    Only an IP address is accepted: a host name would need a lookup of its own, and
+    dnspython would take a URL for DNS over HTTPS, which no policy check would see.
+    Raises FetchError (`blocked`) unless the policy allows the address.
+    """
+    try:
+        ip = ipaddress.ip_address(address.strip())
+    except ValueError:
+        raise FetchError(ErrorType.BLOCKED, "the DNS server must be an IP address") from None
+    reason = ip_block_reason(ip, policy)
+    if reason is not None:
+        raise FetchError(ErrorType.BLOCKED, f"DNS server {ip} is not an allowed target ({reason})")
+    return str(ip)
 
 
 # --- Transport ----------------------------------------------------------------------

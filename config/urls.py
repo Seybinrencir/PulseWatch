@@ -36,3 +36,6 @@ urlpatterns = [
     path("i18n/setlang/", set_language, name="set_language"),
     path("admin/", admin.site.urls),
 ]
+
+handler404 = "pulsewatch.core.views.page_not_found"
+handler500 = "pulsewatch.core.views.server_error"

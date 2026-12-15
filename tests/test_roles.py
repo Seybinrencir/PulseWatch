@@ -10,10 +10,11 @@ from pulsewatch.accounts.tokens import create_token
 from pulsewatch.api import views as api_views
 from pulsewatch.checks.models import CheckResult
 from pulsewatch.monitors import views as monitor_views
-from pulsewatch.monitors.models import Monitor
+from pulsewatch.monitors.models import MaintenanceWindow, Monitor
 from pulsewatch.notifications import outbox
 from pulsewatch.notifications.models import NotificationChannel
 from pulsewatch.statuspages.models import StatusPage
+from tests.openapi import check_answer
 
 pytestmark = pytest.mark.django_db
 
@@ -34,6 +35,7 @@ ACCESS = {
     "account_token_delete": VIEWER,
     "monitors:detail": VIEWER,
     "monitors:export": VIEWER,
+    "monitors:maintenance_list": VIEWER,
     "notifications:list": VIEWER,
     "statuspages:list": VIEWER,
     "setup_monitor": EDITOR,
@@ -44,6 +46,9 @@ ACCESS = {
     "monitors:delete": EDITOR,
     "monitors:check": EDITOR,
     "monitors:toggle_pause": EDITOR,
+    "monitors:maintenance_create": EDITOR,
+    "monitors:maintenance_edit": EDITOR,
+    "monitors:maintenance_delete": EDITOR,
     "notifications:create": EDITOR,
     "notifications:edit": EDITOR,
     "notifications:delete": EDITOR,
@@ -64,6 +69,7 @@ ACCESS = {
 API_ACCESS = {
     "metrics": ["GET"],
     "api:root": ["GET"],
+    "api:openapi": ["GET"],
     "api:monitors": ["GET", "POST"],
     "api:monitor": ["GET", "PATCH", "DELETE"],
     "api:monitor_check": ["POST"],
@@ -72,6 +78,8 @@ API_ACCESS = {
     "api:monitor_import": ["POST"],
     "api:incidents": ["GET"],
     "api:channels": ["GET"],
+    "api:maintenance_windows": ["GET", "POST"],
+    "api:maintenance_window": ["GET", "PATCH", "DELETE"],
 }
 
 
@@ -90,7 +98,19 @@ def urls(make_user, make_channel, monkeypatch):
     private = StatusPage.objects.create(
         owner=owner, title="Internal services", slug="internal", is_public=False
     )
+    window = MaintenanceWindow.objects.create(
+        owner=owner,
+        title="Upgrade",
+        repeat="weekly",
+        weekdays="sun",
+        start_time="03:00",
+        end_time="04:00",
+    )
+    window.monitors.add(monitor)
     arguments = {
+        "monitors:maintenance_edit": [window.pk],
+        "monitors:maintenance_delete": [window.pk],
+        "api:maintenance_window": [window.pk],
         "status_page": [public.slug],
         "notifications:create": ["email"],
         "account_token_delete": [token_of(owner).pk],  # see with_own_token()
@@ -167,7 +187,13 @@ def test_who_may_open_what(client, urls, make_user, role, method):
 
 def test_refused_requests_change_nothing(client, urls, make_user):
     client.force_login(make_user("bob", "viewer"))
-    everything = [Monitor, NotificationChannel, StatusPage, type(make_user("eve", "viewer"))]
+    everything = [
+        Monitor,
+        NotificationChannel,
+        StatusPage,
+        MaintenanceWindow,
+        type(make_user("eve", "viewer")),
+    ]
     before = [list(model.objects.order_by("pk").values()) for model in everything]
 
     for name, least in ACCESS.items():
@@ -223,6 +249,8 @@ def test_who_may_use_the_api(client, urls, make_user, role):
                 )
                 transaction.set_rollback(True)
             assert response.status_code in (200, 201, 204, 400, 401, 403), key
+            if name != "metrics":  # Prometheus text, not part of the API document
+                check_answer(method, urls[name], response)
             code = response.status_code
             found[key] = code if code in (401, 403) else "open"
 
