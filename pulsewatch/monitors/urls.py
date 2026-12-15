@@ -6,6 +6,8 @@ app_name = "monitors"
 
 urlpatterns = [
     path("new/", views.monitor_create, name="create"),
+    path("export/", views.monitor_export, name="export"),
+    path("import/", views.monitor_import, name="import"),
     path("<int:pk>/", views.monitor_detail, name="detail"),
     path("<int:pk>/edit/", views.monitor_edit, name="edit"),
     path("<int:pk>/delete/", views.monitor_delete, name="delete"),

@@ -33,11 +33,13 @@ ACCESS = {
     "account_token_create": VIEWER,  # tokens of one's own, which act with one's role
     "account_token_delete": VIEWER,
     "monitors:detail": VIEWER,
+    "monitors:export": VIEWER,
     "notifications:list": VIEWER,
     "statuspages:list": VIEWER,
     "setup_monitor": EDITOR,
     "setup_notifications": EDITOR,
     "monitors:create": EDITOR,
+    "monitors:import": EDITOR,
     "monitors:edit": EDITOR,
     "monitors:delete": EDITOR,
     "monitors:check": EDITOR,
@@ -65,6 +67,8 @@ API_ACCESS = {
     "api:monitor": ["GET", "PATCH", "DELETE"],
     "api:monitor_check": ["POST"],
     "api:monitor_results": ["GET"],
+    "api:monitor_export": ["GET"],
+    "api:monitor_import": ["POST"],
     "api:incidents": ["GET"],
     "api:channels": ["GET"],
 }

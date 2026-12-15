@@ -6,7 +6,13 @@
 {% block content %}
 <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
   <h1 class="text-2xl font-bold">{% translate "Dashboard" %}</h1>
-  {% if user.can_edit %}<a class="btn btn-primary" href="{% url 'monitors:create' %}">{% translate "Add monitor" %}</a>{% endif %}
+  <div class="flex flex-wrap gap-2">
+    {% if monitors %}<a class="btn" href="{% url 'monitors:export' %}" title="{% translate 'All monitors as a YAML file' %}">{% translate "Export" %}</a>{% endif %}
+    {% if user.can_edit %}
+      <a class="btn" href="{% url 'monitors:import' %}">{% translate "Import" %}</a>
+      <a class="btn btn-primary" href="{% url 'monitors:create' %}">{% translate "Add monitor" %}</a>
+    {% endif %}
+  </div>
 </div>
 
 {% include "monitors/partials/dashboard.html" %}

@@ -20,6 +20,8 @@ from .models import Monitor
 
 MAX_HEADERS = 20
 MAX_HEADER_VALUE_LENGTH = 4096
+# The largest YAML file that an import reads, see transfer.py.
+MAX_IMPORT_BYTES = 1_000_000
 # RFC 9110 token characters.
 _HEADER_NAME = re.compile(r"^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
 # Set by PulseWatch itself; a user value would be ignored or break the request.
@@ -296,6 +298,41 @@ class MonitorDataForm(MonitorForm):
         elif headers:
             cleaned["headers_text"] = headers  # what MonitorForm.save() takes from the text
         return cleaned
+
+
+class ImportForm(forms.Form):
+    """Import, step 1: a file, which is shown. Step 2: its text again, which is saved."""
+
+    file = forms.FileField(
+        label=_("YAML file"),
+        required=False,
+        widget=forms.FileInput(attrs={"accept": ".yaml,.yml"}),
+    )
+    content = forms.CharField(required=False, strip=False, widget=forms.HiddenInput)
+
+    def clean_file(self) -> Any:
+        upload = self.cleaned_data.get("file")
+        if upload and upload.size > MAX_IMPORT_BYTES:
+            raise forms.ValidationError(_("The file is larger than 1 MB."))
+        return upload
+
+    def clean(self) -> dict[str, Any]:
+        cleaned: dict[str, Any] = super().clean() or {}
+        upload = cleaned.get("file")
+        if upload:
+            try:
+                cleaned["content"] = upload.read().decode("utf-8-sig")
+            except UnicodeDecodeError:
+                self.add_error("file", _("The file is not UTF-8 text."))
+        elif not cleaned.get("content") and "file" not in self.errors:
+            self.add_error("file", _("Choose a file."))
+        # Browsers send line breaks of form fields as CR LF.
+        cleaned["content"] = cleaned.get("content", "").replace("\r\n", "\n")
+        return cleaned
+
+    @property
+    def is_upload(self) -> bool:
+        return bool(self.cleaned_data.get("file"))
 
 
 class FirstMonitorForm(forms.ModelForm):  # type: ignore[type-arg]

@@ -34,6 +34,10 @@
   input[type="checkbox"] {
     @apply size-4 accent-blue-600;
   }
+  input[type="file"] {
+    @apply block w-full cursor-pointer text-sm text-slate-700;
+    @apply file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-solid file:border-slate-300 file:bg-white file:px-3.5 file:py-2 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-50;
+  }
 }
 
 @layer components {

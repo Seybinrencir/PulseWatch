@@ -510,3 +510,49 @@ def test_channels_without_their_configuration(api, monitor, make_channel):
         ]
     }
     assert "AAExample" not in response.content.decode()
+
+
+# --- YAML --------------------------------------------------------------------------------
+
+
+def test_export_and_import(api, monitor):
+    exported = api.get("monitors/export/")
+
+    assert exported.headers["Content-Type"] == "application/yaml; charset=utf-8"
+    text = exported.content.decode().replace("name: Example", "name: Copy")
+
+    dry_run = api.client.post(
+        "/api/v1/monitors/import/?dry_run=true",
+        text,
+        content_type="application/yaml",
+        headers=api.headers,
+    )
+
+    assert dry_run.json() == {
+        "ok": True,
+        "applied": False,
+        "errors": [],
+        "monitors": [{"name": "Copy", "action": "add", "changes": [], "errors": []}],
+    }
+    assert Monitor.objects.count() == 1
+
+    applied = api.client.post(
+        "/api/v1/monitors/import/", text, content_type="application/yaml", headers=api.headers
+    )
+
+    assert applied.json()["applied"] is True
+    assert Monitor.objects.filter(name="Copy").exists()
+
+
+def test_an_import_with_errors_saves_nothing(api):
+    text = "monitors:\n- name: Good\n  url: https://example.com\n- name: Bad\n"
+
+    response = api.client.post(
+        "/api/v1/monitors/import/", text, content_type="application/yaml", headers=api.headers
+    )
+
+    assert response.status_code == 400
+    body = response.json()
+    assert (body["ok"], body["applied"]) == (False, False)
+    assert body["monitors"][1]["errors"] == ["url: A URL is required for HTTP monitors."]
+    assert not Monitor.objects.exists()

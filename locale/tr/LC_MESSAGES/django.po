@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PulseWatch\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 12:17+0000\n"
+"POT-Creation-Date: 2026-12-15 12:06+0000\n"
 "Language: tr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -402,6 +402,18 @@ msgstr "Zaman aşımı, kontrol aralığından kısa olmalıdır."
 msgid "Either remove the headers or enter new ones, not both."
 msgstr "Başlıkları ya kaldırın ya da yenilerini girin, ikisini birden değil."
 
+msgid "YAML file"
+msgstr "YAML dosyası"
+
+msgid "The file is larger than 1 MB."
+msgstr "Dosya 1 MB'tan büyük."
+
+msgid "The file is not UTF-8 text."
+msgstr "Dosya UTF-8 metni değil."
+
+msgid "Choose a file."
+msgstr "Bir dosya seçin."
+
 msgid "If this is empty, the host name is used."
 msgstr "Boş bırakılırsa sunucu adı kullanılır."
 
@@ -507,6 +519,58 @@ msgstr "Bu monitör türü için sunucu gereklidir."
 msgid "A port is required for TCP monitors."
 msgstr "TCP monitörleri için port gereklidir."
 
+msgid "This is not a valid YAML file."
+msgstr "Bu geçerli bir YAML dosyası değil."
+
+#, python-format
+msgid "This is not a valid YAML file. The first problem is in line %(line)d."
+msgstr "Bu geçerli bir YAML dosyası değil. İlk sorun %(line)d. satırda."
+
+msgid "The file needs a list called “monitors”, like the files of the export."
+msgstr ""
+"Dosyada, dışa aktarılan dosyalardaki gibi “monitors” adlı bir liste "
+"olmalıdır."
+
+#, python-format
+msgid "Unknown key “%(key)s” at the top of the file."
+msgstr "Dosyanın en üstünde bilinmeyen anahtar: “%(key)s”."
+
+#, python-format
+msgid "PulseWatch can only read files of version %(version)d."
+msgstr "PulseWatch yalnızca sürüm %(version)d dosyalarını okuyabilir."
+
+#, python-format
+msgid "A file can hold at most %(count)d monitors."
+msgstr "Bir dosyada en fazla %(count)d monitör olabilir."
+
+#, python-format
+msgid "Monitor %(number)d"
+msgstr "Monitör %(number)d"
+
+msgid "This is not a list of settings."
+msgstr "Bu bir ayar listesi değil."
+
+msgid "Another monitor in this file has the same name."
+msgstr "Bu dosyadaki başka bir monitör de aynı ada sahip."
+
+msgid ""
+"Several monitors have this name. Rename them, so that the import knows which "
+"one to change."
+msgstr ""
+"Bu ada sahip birden fazla monitör var. İçe aktarmanın hangisini "
+"değiştireceğini bilmesi için onları yeniden adlandırın."
+
+msgid "Enter a list of channel names."
+msgstr "Kanal adlarından oluşan bir liste girin."
+
+#, python-format
+msgid "There is no channel called “%(name)s”."
+msgstr "“%(name)s” adlı bir kanal yok."
+
+#, python-format
+msgid "Several channels are called “%(name)s”."
+msgstr "“%(name)s” adlı birden fazla kanal var."
+
 #, python-format
 msgid "Monitor “%(name)s” saved."
 msgstr "“%(name)s” monitörü kaydedildi."
@@ -522,6 +586,12 @@ msgstr "“%(name)s” monitörü duraklatıldı."
 #, python-format
 msgid "Monitor “%(name)s” resumed."
 msgstr "“%(name)s” monitörü devam ettirildi."
+
+#, python-format
+msgid "Import done: %(added)d added, %(changed)d changed, %(kept)d unchanged."
+msgstr ""
+"İçe aktarma tamamlandı: %(added)d eklendi, %(changed)d değiştirildi, "
+"%(kept)d değişmedi."
 
 msgid "Notifications"
 msgstr "Bildirimler"
@@ -922,11 +992,82 @@ msgstr "Gelişmiş: istek seçenekleri"
 msgid "Save"
 msgstr "Kaydet"
 
-msgid "Open incidents"
-msgstr "Açık olaylar"
+msgid "Import monitors"
+msgstr "Monitörleri içe aktar"
+
+msgid "What the import does"
+msgstr "İçe aktarmanın yapacakları"
+
+msgid "The file has errors"
+msgstr "Dosyada hatalar var"
+
+msgid "Nothing has been saved. Correct the file and choose it again."
+msgstr "Hiçbir şey kaydedilmedi. Dosyayı düzeltip yeniden seçin."
 
 msgid "Monitor"
 msgstr "Monitör"
+
+msgid "Import"
+msgstr "İçe aktar"
+
+msgid "Details"
+msgstr "Ayrıntılar"
+
+msgid "New"
+msgstr "Yeni"
+
+msgid "Changed"
+msgstr "Değişti"
+
+msgid "Unchanged"
+msgstr "Değişmedi"
+
+msgid "Error"
+msgstr "Hata"
+
+#, python-format
+msgid "Save %(counter)s monitor"
+msgid_plural "Save %(counter)s monitors"
+msgstr[0] "%(counter)s monitörü kaydet"
+msgstr[1] "%(counter)s monitörü kaydet"
+
+msgid "The monitors have these settings already. There is nothing to save."
+msgstr "Monitörler bu ayarlara zaten sahip. Kaydedilecek bir şey yok."
+
+msgid "Another file"
+msgstr "Başka bir dosya"
+
+msgid ""
+"Choose a YAML file like the one that “Export” on the dashboard creates. You "
+"see what it changes before anything is saved."
+msgstr ""
+"Panodaki “Dışa aktar” düğmesinin oluşturduğu gibi bir YAML dosyası seçin. "
+"Bir şey kaydedilmeden önce neleri değiştireceğini görürsünüz."
+
+msgid ""
+"Monitors with the name of an existing one change it. The others are added."
+msgstr ""
+"Var olan bir monitörün adını taşıyan girişler onu değiştirir. Diğerleri "
+"eklenir."
+
+msgid ""
+"Settings that the file leaves out keep their current value. No monitor is "
+"deleted."
+msgstr ""
+"Dosyada yer almayan ayarlar mevcut değerlerini korur. Hiçbir monitör "
+"silinmez."
+
+msgid "Check the file"
+msgstr "Dosyayı kontrol et"
+
+msgid "All monitors as a YAML file"
+msgstr "Tüm monitörler, bir YAML dosyası olarak"
+
+msgid "Export"
+msgstr "Dışa aktar"
+
+msgid "Open incidents"
+msgstr "Açık olaylar"
 
 msgid "Started"
 msgstr "Başlangıç"

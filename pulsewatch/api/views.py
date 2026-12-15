@@ -11,6 +11,7 @@ from typing import Any
 
 from django.conf import settings
 from django.core.paginator import InvalidPage, Paginator
+from django.db import transaction
 from django.db.models import QuerySet
 from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
@@ -27,6 +28,7 @@ from pulsewatch.accounts.models import User
 from pulsewatch.checks.models import CheckResult
 from pulsewatch.checks.services import run_check
 from pulsewatch.incidents.models import Incident
+from pulsewatch.monitors import transfer
 from pulsewatch.monitors.data import MonitorData
 from pulsewatch.monitors.models import Monitor
 from pulsewatch.monitors.views import CHECK_NOW_COOLDOWN
@@ -275,3 +277,37 @@ class Channels(ApiView):
         return JsonResponse(
             {"channels": [channel_json(channel, by_channel[channel.pk]) for channel in channels]}
         )
+
+
+class MonitorExport(ApiView):
+    """All monitors as YAML, as the export on the dashboard."""
+
+    def get(self, request: HttpRequest) -> HttpResponse:
+        return HttpResponse(transfer.export_yaml(), content_type=transfer.CONTENT_TYPE)
+
+
+class MonitorImport(ApiView):
+    """A YAML file in the body, as the import on the dashboard. ?dry_run=true saves nothing."""
+
+    def post(self, request: HttpRequest) -> HttpResponse:
+        dry_run = bool(flag(request, "dry_run"))
+        with transaction.atomic():
+            plan = transfer.plan_import(request.body, request.user)  # type: ignore[arg-type]
+            applied = plan.ok and not dry_run
+            if applied:
+                transfer.apply_import(plan)
+        body = {
+            "ok": plan.ok,
+            "applied": applied,
+            "errors": plan.errors,
+            "monitors": [
+                {
+                    "name": entry.name,
+                    "action": entry.action,
+                    "changes": entry.changes,
+                    "errors": entry.errors,
+                }
+                for entry in plan.entries
+            ],
+        }
+        return JsonResponse(body, status=200 if plan.ok else 400)
