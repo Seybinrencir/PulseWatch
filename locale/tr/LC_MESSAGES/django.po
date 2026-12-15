@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PulseWatch\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 21:00+0000\n"
+"POT-Creation-Date: 2026-12-15 12:17+0000\n"
 "Language: tr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -38,10 +38,10 @@ msgstr "Giriş yapabilir"
 
 msgid ""
 "Turn this off to lock the user out without deleting the account. Open "
-"sessions end at once."
+"sessions end and API tokens are deleted at once."
 msgstr ""
 "Hesabı silmeden kullanıcının erişimini engellemek için bunu kapatın. Açık "
-"oturumlar hemen sonlanır."
+"oturumlar hemen sonlanır ve API token'ları silinir."
 
 msgid "You cannot change your own role. Another administrator can."
 msgstr "Kendi rolünüzü değiştiremezsiniz. Bunu başka bir yönetici yapabilir."
@@ -85,6 +85,24 @@ msgstr "kullanıcı"
 msgid "users"
 msgstr "kullanıcılar"
 
+msgid "name"
+msgstr "ad"
+
+msgid "Where you use it, for example Grafana or a script."
+msgstr "Nerede kullandığınız, örneğin Grafana veya bir betik."
+
+msgid "created at"
+msgstr "oluşturulma zamanı"
+
+msgid "last used at"
+msgstr "son kullanılma zamanı"
+
+msgid "API token"
+msgstr "API token'ı"
+
+msgid "API tokens"
+msgstr "API token'ları"
+
 #, python-format
 msgid "User “%(name)s” saved."
 msgstr "“%(name)s” kullanıcısı kaydedildi."
@@ -95,6 +113,45 @@ msgstr "“%(name)s” kullanıcısı silindi."
 
 msgid "Your password has been changed."
 msgstr "Parolanız değiştirildi."
+
+#, python-format
+msgid "API token “%(name)s” deleted."
+msgstr "“%(name)s” API token'ı silindi."
+
+msgid "API"
+msgstr "API"
+
+msgid "Send a valid API token in the header Authorization: Bearer <token>."
+msgstr ""
+"Authorization: Bearer <token> başlığında geçerli bir API token'ı gönderin."
+
+msgid "Your role may only read."
+msgstr "Rolünüz yalnızca okuyabilir."
+
+msgid "Not found."
+msgstr "Bulunamadı."
+
+msgid "This method is not allowed here."
+msgstr "Bu yöntem burada kullanılamaz."
+
+msgid "Send JSON with Content-Type: application/json."
+msgstr "JSON'u Content-Type: application/json ile gönderin."
+
+msgid "The body is not valid JSON."
+msgstr "İstek gövdesi geçerli bir JSON değil."
+
+msgid "Send a JSON object."
+msgstr "Bir JSON nesnesi gönderin."
+
+#, python-format
+msgid "%(name)s must be true or false."
+msgstr "%(name)s true ya da false olmalıdır."
+
+msgid "Some values are not valid; see fields."
+msgstr "Bazı değerler geçerli değil; fields kısmına bakın."
+
+msgid "monitor must be the ID of a monitor."
+msgstr "monitor bir monitörün kimliği (ID) olmalıdır."
 
 msgid "Checks"
 msgstr "Kontroller"
@@ -248,25 +305,48 @@ msgstr "olaylar"
 msgid "Monitors"
 msgstr "Monitörler"
 
+msgid "Enter text (in quotes, if it looks like a number or yes/no)."
+msgstr "Metin girin (sayı ya da yes/no gibi görünüyorsa tırnak içinde)."
+
+msgid "Enter a list of channel IDs."
+msgstr "Kanal kimliklerinden (ID) oluşan bir liste girin."
+
+msgid "Enter the headers as names with text values."
+msgstr "Başlıkları, metin değerleri olan adlar olarak girin."
+
+msgid "Enter true or false."
+msgstr "true ya da false girin."
+
+msgid "Unknown setting."
+msgstr "Bilinmeyen ayar."
+
+#, python-format
+msgid "“%(name)s” is not a valid header name."
+msgstr "“%(name)s” geçerli bir başlık adı değil."
+
+#, python-format
+msgid "The %(name)s header is set by PulseWatch."
+msgstr "%(name)s başlığını PulseWatch kendisi ayarlar."
+
+#, python-format
+msgid "The value of %(name)s is too long."
+msgstr "%(name)s değeri çok uzun."
+
 #, python-format
 msgid "Line %(line)d: use the form \"Name: value\"."
 msgstr "Satır %(line)d: \"Ad: değer\" biçimini kullanın."
 
 #, python-format
-msgid "Line %(line)d: “%(name)s” is not a valid header name."
-msgstr "Satır %(line)d: “%(name)s” geçerli bir başlık adı değil."
-
-#, python-format
-msgid "Line %(line)d: the %(name)s header is set by PulseWatch."
-msgstr "Satır %(line)d: %(name)s başlığını PulseWatch kendisi ayarlar."
-
-#, python-format
-msgid "Line %(line)d: the value is too long."
-msgstr "Satır %(line)d: değer çok uzun."
+msgid "Line %(line)d: %(problem)s"
+msgstr "Satır %(line)d: %(problem)s"
 
 #, python-format
 msgid "At most %(count)d headers are allowed."
 msgstr "En fazla %(count)d başlık eklenebilir."
+
+#, python-format
+msgid "The value of %(name)s must be on one line."
+msgstr "%(name)s değeri tek satırda olmalıdır."
 
 msgid "Only http:// and https:// URLs can be monitored."
 msgstr "Yalnızca http:// ve https:// adresleri izlenebilir."
@@ -354,9 +434,6 @@ msgstr "Duraklatıldı"
 
 msgid "owner"
 msgstr "sahip"
-
-msgid "name"
-msgstr "ad"
 
 msgid "type"
 msgstr "tür"
@@ -624,9 +701,6 @@ msgstr "sonraki deneme zamanı"
 
 msgid "last error"
 msgstr "son hata"
-
-msgid "created at"
-msgstr "oluşturulma zamanı"
 
 msgid "sent at"
 msgstr "gönderilme zamanı"
@@ -1304,8 +1378,42 @@ msgstr ""
 msgid "You can see everything, but change nothing."
 msgstr "Her şeyi görebilir ama hiçbir şeyi değiştiremezsiniz."
 
+msgid ""
+"A token lets a program use the API and /metrics, with your role. Keep it as "
+"secret as a password."
+msgstr ""
+"Bir token, bir programın API'yi ve /metrics'i sizin rolünüzle kullanmasını "
+"sağlar. Onu bir parola kadar gizli tutun."
+
+msgid "Last used:"
+msgstr "Son kullanım:"
+
+msgid "Not used yet"
+msgstr "Henüz kullanılmadı"
+
+#, python-format
+msgid "Delete the token “%(name)s”"
+msgstr "“%(name)s” token'ını sil"
+
+msgid "Create token"
+msgstr "Token oluştur"
+
 msgid "Change password"
 msgstr "Parolayı değiştir"
+
+#, python-format
+msgid "The token “%(name)s” works with your role until you delete it."
+msgstr "“%(name)s” token'ı, siz silene kadar sizin rolünüzle çalışır."
+
+msgid ""
+"Copy it now, because it is not shown again. If you lose it, delete it and "
+"create a new one."
+msgstr ""
+"Şimdi kopyalayın, çünkü bir daha gösterilmez. Kaybederseniz silip yenisini "
+"oluşturun."
+
+msgid "Programs send it in a header. For example:"
+msgstr "Programlar onu bir başlıkta gönderir. Örneğin:"
 
 msgid "Delete user"
 msgstr "Kullanıcıyı sil"

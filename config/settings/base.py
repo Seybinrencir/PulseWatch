@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     "pulsewatch.incidents",
     "pulsewatch.notifications",
     "pulsewatch.statuspages",
+    "pulsewatch.api",
 ]
 
 MIDDLEWARE = [

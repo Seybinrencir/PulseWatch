@@ -37,6 +37,32 @@
         </div>
       </form>
     </section>
+
+    <section class="card" aria-labelledby="api-tokens-title">
+      <h2 id="api-tokens-title" class="text-base font-semibold">{% translate "API tokens" %}</h2>
+      <p class="mt-1 text-sm text-slate-500">{% translate "A token lets a program use the API and /metrics, with your role. Keep it as secret as a password." %}</p>
+      {% if tokens %}
+        <ul class="mt-4 divide-y divide-slate-100 border-y border-slate-100 text-sm">
+          {% for token in tokens %}
+            <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+              <div class="min-w-0">
+                <div class="font-medium break-words">{{ token.name }}</div>
+                <div class="text-xs text-slate-500">{% if token.last_used_at %}{% translate "Last used:" %} {% include "monitors/partials/time.html" with value=token.last_used_at %}{% else %}{% translate "Not used yet" %}{% endif %}</div>
+              </div>
+              <form method="post" action="{% url 'account_token_delete' token.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-danger" aria-label="{% blocktranslate with name=token.name %}Delete the token “{{ name }}”{% endblocktranslate %}">{% translate "Delete" %}</button>
+              </form>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      <form method="post" action="{% url 'account_token_create' %}" class="mt-4 space-y-4" novalidate>
+        {% csrf_token %}
+        {% include "partials/field.html" with field=token_form.name %}
+        <button type="submit" class="btn">{% translate "Create token" %}</button>
+      </form>
+    </section>
   {% endif %}
 
   <section class="card">

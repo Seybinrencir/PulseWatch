@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from datetime import timedelta
 from typing import Any
 from urllib.parse import urlsplit
@@ -28,13 +29,33 @@ RESERVED_HEADERS = frozenset(
 
 # The form has the fields of every type. The page hides the ones the chosen type does not
 # use (data-show-when-type in the template), and whatever was sent for them is ignored.
-_HTTP_FIELDS = {"url", "method", "expected_status", "body", "headers_text", "clear_headers"}
+# `headers` is the field of MonitorDataForm.
+_HTTP_FIELDS = {
+    "url",
+    "method",
+    "expected_status",
+    "body",
+    "headers_text",
+    "clear_headers",
+    "headers",
+}
 TYPE_FIELDS: dict[str, set[str]] = {
     Monitor.Type.HTTP: _HTTP_FIELDS,
     Monitor.Type.KEYWORD: _HTTP_FIELDS | {"keyword"},
     Monitor.Type.TCP: {"host", "port"},
     Monitor.Type.SSL: {"host", "port", "cert_expiry_days"},
 }
+
+
+def _header_problem(name: str, value: str) -> str | None:
+    """What is wrong with one custom header, if anything."""
+    if not _HEADER_NAME.match(name):
+        return _("“%(name)s” is not a valid header name.") % {"name": name}
+    if name.lower() in RESERVED_HEADERS:
+        return _("The %(name)s header is set by PulseWatch.") % {"name": name}
+    if len(value) > MAX_HEADER_VALUE_LENGTH:
+        return _("The value of %(name)s is too long.") % {"name": name}
+    return None
 
 
 def parse_headers(text: str) -> dict[str, str]:
@@ -47,20 +68,11 @@ def parse_headers(text: str) -> dict[str, str]:
             continue
         name, separator, value = line.partition(":")
         name, value = name.strip(), value.strip()
+        problem = _header_problem(name, value) if separator and name else None
         if not separator or not name:
             errors.append(_('Line %(line)d: use the form "Name: value".') % {"line": number})
-        elif not _HEADER_NAME.match(name):
-            errors.append(
-                _("Line %(line)d: “%(name)s” is not a valid header name.")
-                % {"line": number, "name": name}
-            )
-        elif name.lower() in RESERVED_HEADERS:
-            errors.append(
-                _("Line %(line)d: the %(name)s header is set by PulseWatch.")
-                % {"line": number, "name": name}
-            )
-        elif len(value) > MAX_HEADER_VALUE_LENGTH:
-            errors.append(_("Line %(line)d: the value is too long.") % {"line": number})
+        elif problem:
+            errors.append(_("Line %(line)d: %(problem)s") % {"line": number, "problem": problem})
         else:
             headers[name] = value
     if len(headers) > MAX_HEADERS:
@@ -68,6 +80,21 @@ def parse_headers(text: str) -> dict[str, str]:
     if errors:
         raise forms.ValidationError(errors)
     return headers
+
+
+def check_headers(headers: Mapping[str, str]) -> dict[str, str]:
+    """Check custom headers given as names and values, as in parse_headers."""
+    errors: list[str] = []
+    for name, value in headers.items():
+        if "\n" in value or "\r" in value:
+            errors.append(_("The value of %(name)s must be on one line.") % {"name": name})
+        elif problem := _header_problem(name, value.strip()):
+            errors.append(problem)
+    if len(headers) > MAX_HEADERS:
+        errors.append(_("At most %(count)d headers are allowed.") % {"count": MAX_HEADERS})
+    if errors:
+        raise forms.ValidationError(errors)
+    return {name: value.strip() for name, value in headers.items()}
 
 
 def _formfield(field: models.Field[Any, Any], **kwargs: Any) -> forms.Field | None:
@@ -220,6 +247,55 @@ class MonitorForm(forms.ModelForm):  # type: ignore[type-arg]
                 monitor.save(update_fields=saved_fields)
             monitor.channels.set(self.cleaned_data["channels"])  # type: ignore[attr-defined]
         return monitor
+
+
+class HeadersField(forms.Field):
+    """Custom headers as names and values. None (nothing given) keeps the current ones."""
+
+    def to_python(self, value: Any) -> dict[str, str] | None:
+        if value is None:
+            return None
+        if not isinstance(value, Mapping) or not all(
+            isinstance(name, str) and isinstance(text, str) for name, text in value.items()
+        ):
+            raise forms.ValidationError(
+                _("Enter the headers as names with text values."), code="invalid"
+            )
+        return dict(value)
+
+    def validate(self, value: Any) -> None:
+        pass  # an empty mapping is a value: it removes all headers
+
+    def has_changed(self, initial: Any, data: Any) -> bool:
+        return data is not None and dict(initial or {}) != data
+
+
+class MonitorDataForm(MonitorForm):
+    """MonitorForm for data that does not come from a browser: the API and YAML files.
+
+    The data is a dict of Python values, prepared by monitors/data.py. Custom headers are a
+    mapping instead of lines of text: {} removes them, None keeps them.
+    """
+
+    headers = HeadersField(required=False)
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        for name in ("headers_text", "clear_headers"):
+            self.fields.pop(name, None)
+
+    def clean_headers(self) -> dict[str, str] | None:
+        headers: dict[str, str] | None = self.cleaned_data.get("headers")
+        return None if headers is None else check_headers(headers)
+
+    def clean(self) -> dict[str, Any]:
+        cleaned = super().clean()  # drops the headers of a monitor that is not HTTP(S)
+        headers = cleaned.pop("headers", None)
+        if headers == {}:
+            cleaned["clear_headers"] = True
+        elif headers:
+            cleaned["headers_text"] = headers  # what MonitorForm.save() takes from the text
+        return cleaned
 
 
 class FirstMonitorForm(forms.ModelForm):  # type: ignore[type-arg]

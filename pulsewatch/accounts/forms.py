@@ -12,7 +12,7 @@ from django.core.exceptions import ValidationError
 from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 
-from .models import User
+from .models import ApiToken, User
 from .ratelimit import is_blocked
 
 # One sentence instead of Django's bullet list. The rules are in settings.
@@ -67,7 +67,7 @@ class UserForm(forms.ModelForm):  # type: ignore[type-arg]
             "username": "",
             "is_active": _(
                 "Turn this off to lock the user out without deleting the account. "
-                "Open sessions end at once."
+                "Open sessions end and API tokens are deleted at once."
             ),
         }
 
@@ -121,3 +121,10 @@ class OwnPasswordForm(PasswordChangeForm):  # type: ignore[type-arg]
             # Only these: an administrator may have changed the role since `user` was loaded.
             user.save(update_fields=["password", "must_change_password"])
         return user
+
+
+class ApiTokenForm(forms.ModelForm):  # type: ignore[type-arg]
+    class Meta:
+        model = ApiToken
+        fields = ["name"]
+        widgets = {"name": forms.TextInput(attrs={"autocomplete": "off"})}
