@@ -20,6 +20,11 @@ All notable changes to this project are documented here. The format follows
 - The README is shorter: what PulseWatch does, its features and how to install it. The
   development setup moved to CONTRIBUTING.md.
 
+### Security
+
+- The image installs the latest Debian security updates on top of its base image (among
+  them the fix for CVE-2026-150246 in shadow-utils).
+
 ## [1.0.0] - 2026-12-15
 
 ### Added

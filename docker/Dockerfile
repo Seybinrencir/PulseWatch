@@ -54,6 +54,11 @@ RUN SECRET_KEY=build-only DATABASE_URL=sqlite:////tmp/build.sqlite3 \
 # ---- Runtime stage: no build tools, non-root user ----
 FROM python:3.14-slim
 
+# Take Debian security fixes that the base image has not picked up yet.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 # Nothing is installed at runtime; pip would only add its bundled, outdated libraries.
 RUN python -m pip uninstall --yes --quiet --root-user-action=ignore pip
 
