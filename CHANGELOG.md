@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Setting `ALLOWED_HOSTS` to only the name or address of the server no longer makes the
+  web container unhealthy, which kept the worker and beat from starting. `localhost` and
+  `127.0.0.1` are now always allowed.
+
 ## [1.1.0] - 2026-12-16
 
 ### Added
