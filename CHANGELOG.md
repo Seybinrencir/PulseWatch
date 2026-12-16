@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-16
+
 ### Added
 
 - Dark theme. It follows the system setting until you choose one with the sun/moon button
@@ -15,6 +17,8 @@ All notable changes to this project are documented here. The format follows
 
 - A calmer look: the header stays at the top, the menu marks the open section, and cards,
   buttons and fields have softer corners.
+- The README is shorter: what PulseWatch does, its features and how to install it. The
+  development setup moved to CONTRIBUTING.md.
 
 ## [1.0.0] - 2026-12-15
 

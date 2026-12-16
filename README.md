@@ -1,31 +1,23 @@
 # PulseWatch
 
-[![CI](https://github.com/Seybinrencir/pulsewatch/actions/workflows/ci.yml/badge.svg)](https://github.com/Seybinrencir/pulsewatch/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+PulseWatch is a self-hosted uptime monitor. It checks your websites, APIs and servers at regular intervals and lets you know when one of them goes down, and again when it is back up.
 
-**Self-hosted uptime monitoring.** PulseWatch checks your websites, APIs, TCP services, SSL certificates and DNS records at regular intervals and notifies you by email, webhook, Telegram, Discord or Slack when something goes down. It runs on your own server with a single `docker compose up -d`, and your data never leaves it.
-
-> **Status:** v1.0. The [API](#api) is stable: version 1 only grows, see [Compatibility](#compatibility). See also the [roadmap](#roadmap).
+It runs on your own server with Docker. Your data stays there, and PulseWatch needs no outside service.
 
 ## Features
 
-- HTTP(S) checks with status code and keyword matching
-- TCP port checks and SSL certificate expiry warnings
-- DNS record checks, against an expected answer if you like
-- Automatic checks every 30 seconds or more, with incident tracking
-- Maintenance windows: planned work raises no alarm and does not count as downtime
-- Charts of the uptime and response time of the last 90 days
-- Status pages for your users, public or behind a private link
-- Accounts for your team: administrators, editors and read-only viewers
-- A REST API with tokens, and monitors as YAML files that you can keep in Git
-- Prometheus metrics at `/metrics`
-- Notifications by email, signed webhook, **Telegram**, Discord and Slack
-- SSRF-hardened check engine: no accidental requests to cloud metadata or your internal network
-- Encrypted secrets at rest
-- English interface, with Turkish available at the click of a button
-- One-command install with Docker Compose, images for amd64 and arm64 (Raspberry Pi)
+- **Checks:** websites and APIs (status code, or a word that must be on the page), TCP ports, SSL certificate expiry and DNS records, as often as every 30 seconds.
+- **Notifications:** email, webhook, Telegram, Discord and Slack. You get one message when a service goes down and one when it recovers.
+- **Incidents and history:** every outage is recorded. Charts show uptime and response times for the last 90 days.
+- **Status pages:** show others which of your services are up, either publicly or through a private link.
+- **Maintenance windows:** planned work raises no alarm and does not count as downtime.
+- **Team accounts:** administrators, editors and read-only viewers.
+- **API:** manage monitors with a REST API or as a YAML file. Prometheus metrics are at `/metrics`.
+- **Safe by default:** secrets are stored encrypted, and checks cannot reach your internal network unless you allow it.
+- **Interface:** English or Turkish, light or dark theme.
+- **Hardware:** runs on amd64 and arm64 machines, such as a Raspberry Pi.
 
-## Quick start
+## Installation
 
 You need a server with [Docker](https://docs.docker.com/engine/install/) and Docker Compose.
 
@@ -38,409 +30,47 @@ sh init-env.sh            # creates .env with generated secrets
 docker compose up -d
 ```
 
-Open <http://localhost:8000> and create the administrator account. PulseWatch then helps you to add a monitor and a notification channel. On a server, first put its name or address into `ALLOWED_HOSTS` in `.env` and run `docker compose up -d` again.
+Then open <http://localhost:8000>:
 
-Do this right after the start, because whoever opens a new PulseWatch first gets the account. You can also create it on the command line: `docker compose exec web python manage.py createsuperuser`.
+1. Create the administrator account right away: the first person to open a new installation gets it.
+2. A short wizard helps you add your first monitor and a notification channel.
 
-**Update:** `docker compose pull && docker compose up -d`. Database changes are applied on start.
+### Settings
 
-**Back up** the database and keep a copy of `.env` somewhere else. Without its `FERNET_KEY`, stored bot tokens and other secrets cannot be read.
+All settings are in `.env`. [`.env.example`](.env.example) explains each one. Run `docker compose up -d` again after a change.
+
+- **On a server:** put its name or address into `ALLOWED_HOSTS`.
+- **With HTTPS:** put a reverse proxy such as Caddy or Nginx in front of PulseWatch, and set:
+
+  ```bash
+  ALLOWED_HOSTS=status.example.com
+  CSRF_TRUSTED_ORIGINS=https://status.example.com
+  SECURE_COOKIES=true
+  TRUSTED_PROXY_COUNT=1
+  ```
+
+- **Email notifications:** set your mail server with the `EMAIL_*` settings.
+- **Services in your own network:** set `PULSEWATCH_ALLOW_PRIVATE_TARGETS=true`, or list the allowed addresses in `PULSEWATCH_TARGET_ALLOWLIST`.
+
+### Telegram notifications
+
+1. In Telegram, open [@BotFather](https://t.me/BotFather), send `/newbot` and copy the bot token.
+2. Send any message to your new bot, or add it to your group.
+3. Open `https://api.telegram.org/bot<TOKEN>/getUpdates`, with your token in place of `<TOKEN>`. Your chat ID is the `id` number inside `"chat"`.
+4. In PulseWatch, add a **Telegram** channel with the token and the chat ID, then press **Send test notification**.
+
+The forms for the other channels explain their own setup.
+
+### Updating and backups
+
+Update with:
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+Back up the database, and keep a copy of `.env` somewhere safe. Without the `FERNET_KEY` in `.env`, stored secrets such as bot tokens cannot be read.
 
 ```bash
 docker compose exec -T db pg_dump -U pulsewatch -Fc pulsewatch > pulsewatch.dump
 ```
-
-### Behind a reverse proxy
-
-To serve PulseWatch over HTTPS, put Caddy, Nginx or similar in front of it and set this in `.env`:
-
-```bash
-ALLOWED_HOSTS=status.example.com
-CSRF_TRUSTED_ORIGINS=https://status.example.com
-SECURE_COOKIES=true
-TRUSTED_PROXY_COUNT=1
-```
-
-The proxy must pass the `Host` header on and set `X-Forwarded-For` and `X-Forwarded-Proto`. Caddy's `reverse_proxy` does this by itself.
-
-## Configuration
-
-All settings live in `.env`. See [`.env.example`](.env.example) for the full list.
-
-| Variable | Description |
-| --- | --- |
-| `SECRET_KEY` | Django secret key (generated by `init-env.sh`) |
-| `FERNET_KEY` | Key used to encrypt stored secrets (generated) |
-| `POSTGRES_PASSWORD` | Database password (generated) |
-| `ALLOWED_HOSTS` | Hostnames PulseWatch is served on |
-| `CSRF_TRUSTED_ORIGINS` | Full origins when served over HTTPS, e.g. `https://status.example.com` |
-| `SECURE_COOKIES` | Set to `true` when served over HTTPS |
-| `TRUSTED_PROXY_COUNT` | Number of reverse proxies in front of PulseWatch (default `0`) |
-| `PULSEWATCH_PORT` | Port published on the host (default `8000`) |
-| `CELERY_WORKER_CONCURRENCY` | Checks that can run at the same time (default `8`) |
-| `PULSEWATCH_RETENTION_DAYS` | Days to keep every single check result (default `30`); daily statistics are kept after that |
-| `EMAIL_HOST`, `EMAIL_PORT`, ... | Mail server for email notifications, see [below](#email) |
-
-## Monitors
-
-| Type | A check fails when |
-| --- | --- |
-| HTTP(S) | there is no answer within the timeout, or its status code is not the expected one |
-| HTTP(S) with keyword | the same, or the answer does not contain the text |
-| TCP port | no connection to the host and port can be opened |
-| SSL certificate | the certificate expires in fewer days than set (14 by default), has expired, is not trusted or belongs to another host |
-| DNS record | the name has no record of the type (A, AAAA, CNAME, MX, NS or TXT), does not exist, or the lookup fails; with an expected answer also when none of the records is that value |
-
-A monitor goes down after 3 failed checks in a row, unless you set another number, and up again with the next successful one.
-
-A DNS monitor asks the DNS servers of the system that PulseWatch runs on, or the server whose IP address you enter. An expected answer is compared like the records: an address in its short form, a host name without the final dot, an MX record as `10 mail.example.com` or just the host, and the text of a TXT record without quotes.
-
-The page of a monitor shows its uptime on each of the last 90 days and its response time over 24 hours, 7 days or 90 days.
-
-Targets on a private network are blocked by default, and so are DNS servers that you enter there; the system's own DNS servers are always used. To check services in your own network, set `PULSEWATCH_TARGET_ALLOWLIST` or `PULSEWATCH_ALLOW_PRIVATE_TARGETS` (see [`.env.example`](.env.example)).
-
-## Maintenance windows
-
-Plan work on your services under **Maintenance** in the top bar. A window happens once, from one date and time to another, or every week on the days you choose, for example every Sunday from 03:00 to 04:00. An end time before the start time is on the next day. Times are in the time zone set as `TIME_ZONE` in `.env` (UTC by default).
-
-While a window runs, its monitors are not checked. So they cannot go down and send no notifications, and the time does not count against their uptime. They show a **Maintenance** badge, and their first check runs right after the window. **Check now** still works; its result is kept but does not change the state. An incident that is open when the window starts stays open until the monitor recovers.
-
-Status pages show the windows of their monitors that run now or start within 7 days, with title, time and the names of the affected monitors on that page.
-
-## Notifications
-
-Add channels under **Notifications** in the top bar and choose which monitors use them. A channel gets one message when a monitor goes down and one when it recovers, in the language set on the channel. Press **Send test notification** to check that a channel works.
-
-If a message cannot be sent, PulseWatch tries again after 1, 5, 15 and 30 minutes. Failures are listed under **Recent notifications**.
-
-### Telegram
-
-1. In Telegram, open [@BotFather](https://t.me/BotFather), send `/newbot` and copy the bot token it gives you.
-2. Send any message to your new bot, or add the bot to your group. A bot cannot write to you first.
-3. Open `https://api.telegram.org/bot<TOKEN>/getUpdates` in your browser, with your token in place of `<TOKEN>`. Your chat ID is the `id` number inside `"chat"`; group IDs are negative. If the result is empty, send another message and reload.
-4. In PulseWatch, add a **Telegram** channel with the token and the chat ID, save it and press **Send test notification**.
-
-### Discord
-
-1. In Discord, open the settings of the channel that should get the messages and choose **Integrations**.
-2. Create a webhook and copy its URL.
-3. In PulseWatch, add a **Discord** channel with that URL, save it and press **Send test notification**.
-
-### Slack
-
-1. Create an app for your workspace at <https://api.slack.com/apps>.
-2. Open **Incoming Webhooks** in the settings of the app and turn it on.
-3. Press **Add New Webhook to Workspace**, choose a channel and copy the new webhook URL.
-4. In PulseWatch, add a **Slack** channel with that URL, save it and press **Send test notification**.
-
-Anyone who knows a Discord or Slack webhook URL can post with it. PulseWatch stores it encrypted and does not show it again.
-
-### Email
-
-Set your mail server in `.env`, then run `docker compose up -d` to apply it:
-
-```bash
-EMAIL_HOST=smtp.example.com
-EMAIL_PORT=587
-# starttls, ssl (port 465) or none (unencrypted local relay)
-EMAIL_SECURITY=starttls
-EMAIL_HOST_USER=alerts@example.com
-EMAIL_HOST_PASSWORD=...
-EMAIL_FROM=PulseWatch <alerts@example.com>
-```
-
-### Webhook
-
-PulseWatch sends a `POST` request with a JSON body and expects a 2xx answer. Redirects are not followed.
-
-```json
-{
-  "event": "up",
-  "sent_at": "2026-12-12T10:12:05+00:00",
-  "title": "UP: My API",
-  "message": "UP: My API\nhttps://api.example.com/health\nDowntime: 12 minutes\n...",
-  "delivery_id": 42,
-  "monitor": {
-    "id": 7,
-    "name": "My API",
-    "type": "http",
-    "url": "https://api.example.com/health",
-    "host": null,
-    "port": null
-  },
-  "incident": {
-    "id": 15,
-    "started_at": "2026-12-12T10:00:00+00:00",
-    "resolved_at": "2026-12-12T10:12:00+00:00",
-    "duration_s": 720,
-    "cause": "status",
-    "cause_detail": "expected status 200, got 503"
-  }
-}
-```
-
-- `event` is `down`, `up` or `test`. For `test`, `delivery_id`, `monitor` and `incident` are `null`.
-- TCP and SSL monitors have a `host` and a `port`, and their `url` is `null`. DNS monitors have the name they look up as `host`, and no `port`.
-- A message can arrive twice in rare cases; `delivery_id` stays the same, so use it to drop duplicates.
-- With a secret set, `X-PulseWatch-Signature` holds `sha256=` followed by the hex HMAC-SHA256 of the raw request body. Compute the same value and compare it before trusting a request.
-- Webhooks on a private network are blocked by default. Allow them with `PULSEWATCH_TARGET_ALLOWLIST` (see `.env.example`).
-
-## Status pages
-
-A status page shows people without an account which of your services are up, with the uptime of the last 90 days, recent incidents and [maintenance](#maintenance-windows) that runs now or is planned. Visitors see the names of your monitors, but never their addresses or the cause of an outage.
-
-Add one under **Status pages** in the top bar and choose its monitors. Its address is `/status/` followed by the name you give it. There are two kinds:
-
-- **Public:** everyone who knows the address can see it.
-- **Private:** visitors need the private link, unless they are logged in to PulseWatch. The link is shown once, when it is created, and only a hash of it is stored. **Create a new link** locks out everyone who has the old one.
-
-SSL certificate monitors cannot be added, because they go down before the certificate expires, while the service still works.
-
-## Users and roles
-
-All users see the same monitors, channels and status pages. Their role decides what they can change:
-
-| | Viewer | Editor | Administrator |
-| --- | :---: | :---: | :---: |
-| See monitors, incidents, channels and status pages | ✓ | ✓ | ✓ |
-| Add, change and delete them, run a check, send a test notification | | ✓ | ✓ |
-| Add, change and delete users | | | ✓ |
-
-Administrators add users under **Users** in the top bar. PulseWatch shows a temporary password once. Pass it on; the new user replaces it at the first login. On the same page you can change a role, lock an account, replace a forgotten password or delete a user. Locking an account ends its sessions and deletes its API tokens. The monitors, channels and status pages of a deleted user stay.
-
-Click your name in the top bar to change your own password or to create [API tokens](#api).
-
-Administrators cannot delete or lock themselves or change their own role, so one of them is always left. If that one has forgotten the password, set a new one on the command line:
-
-```bash
-docker compose exec web python manage.py changepassword <username>
-```
-
-## API
-
-Programs use PulseWatch through a JSON API at `/api/v1/`. To get a token, click your name in the top bar and create one under **API tokens**. A token works with your role, so a viewer's token can only read. PulseWatch shows it once and stores only a hash of it.
-
-```bash
-curl -H "Authorization: Bearer $TOKEN" https://status.example.com/api/v1/monitors/
-```
-
-| Request | What it does |
-| --- | --- |
-| `GET /api/v1/` | Your username and role, and the version of PulseWatch |
-| `GET /api/v1/monitors/` | All monitors |
-| `POST /api/v1/monitors/` | Add a monitor |
-| `GET /api/v1/monitors/<id>/` | One monitor |
-| `PATCH /api/v1/monitors/<id>/` | Change a monitor; what you leave out stays as it is |
-| `DELETE /api/v1/monitors/<id>/` | Delete a monitor with its history |
-| `POST /api/v1/monitors/<id>/check/` | Check it now and get the result |
-| `GET /api/v1/monitors/<id>/results/` | Its check results, newest first, 100 per page (`?page=2`) |
-| `GET /api/v1/incidents/` | Incidents, newest first; `?monitor=<id>` and `?open=true` narrow them down |
-| `GET /api/v1/channels/` | Notification channels, without their settings |
-| `GET /api/v1/maintenance-windows/` | All [maintenance windows](#maintenance-windows) |
-| `POST /api/v1/maintenance-windows/` | Add a maintenance window |
-| `GET`, `PATCH`, `DELETE /api/v1/maintenance-windows/<id>/` | One maintenance window |
-| `GET /api/v1/monitors/export/` | All monitors as [YAML](#monitors-as-yaml) |
-| `POST /api/v1/monitors/import/` | Import the YAML in the request body; `?dry_run=true` only checks it |
-| `GET /api/v1/openapi.json` | The [OpenAPI](https://www.openapis.org/) description of all of these, with every key |
-
-The same description is in [`pulsewatch/api/openapi.yaml`](pulsewatch/api/openapi.yaml), so you can read it without an installation or generate a client from it.
-
-A monitor looks like this:
-
-```json
-{
-  "id": 7,
-  "name": "My API",
-  "type": "http",
-  "url": "https://api.example.com/health",
-  "method": "GET",
-  "expected_status": 200,
-  "body": "",
-  "interval_s": 60,
-  "timeout_s": 10,
-  "fail_threshold": 3,
-  "recover_threshold": 1,
-  "header_names": ["Authorization"],
-  "channels": [1, 3],
-  "paused": false,
-  "state": "up",
-  "in_maintenance": false,
-  "last_checked_at": "2026-12-15T10:12:05.123456+00:00",
-  "next_check_at": "2026-12-15T10:13:05.123456+00:00",
-  "created_at": "2026-12-01T09:00:00.000000+00:00",
-  "updated_at": "2026-12-01T09:00:00.000000+00:00"
-}
-```
-
-- `type` is `http`, `keyword`, `tcp`, `ssl` or `dns`. Keyword monitors also have a `keyword`. TCP monitors have a `host` and a `port` instead of the HTTP settings, SSL monitors also `cert_expiry_days` and `cert_expires_at`. DNS monitors have the name to look up as `host`, a `record_type`, and a `dns_server` and an `expected_answer`, which may be empty.
-- To add a monitor, send at least a `name` and a `url`, or a `type`, `host` and `port` (`host` alone for DNS). What you leave out gets its default value, and the monitor notifies all active channels, as on the page.
-- `in_maintenance` is `true` while a maintenance window holds its checks.
-- `headers` sets custom headers, such as `{"Authorization": "Bearer ..."}`, and `{}` removes them. Their values are never returned, only `header_names`.
-- `"paused": true` pauses a monitor, `false` resumes it.
-- Values that you cannot change, such as `id` and `state`, are ignored, so you can send back what you got.
-
-Send JSON with `Content-Type: application/json`. An error has a code and a text in the language of your account:
-
-```json
-{
-  "error": "invalid",
-  "detail": "Some values are not valid; see fields.",
-  "fields": {"interval_s": ["Ensure this value is greater than or equal to 30."]}
-}
-```
-
-The codes are `unauthorized` (401, no valid token), `forbidden` (403, your role may only read), `not_found` (404, also for addresses that do not exist), `method_not_allowed` (405), `unsupported_media_type` (415), `invalid`, `invalid_json` or `invalid_parameter` (400) and `server_error` (500).
-
-A maintenance window looks like this; one that happens once has `starts_at` and `ends_at` instead of `weekdays`, `start_time`, `end_time` and `time_zone`:
-
-```json
-{
-  "id": 3,
-  "title": "Database backup",
-  "repeat": "weekly",
-  "weekdays": ["sun"],
-  "start_time": "03:00",
-  "end_time": "04:00",
-  "time_zone": "Europe/Istanbul",
-  "monitors": [7],
-  "active": false,
-  "next_period": {"starts_at": "2026-12-20T00:00:00+00:00", "ends_at": "2026-12-20T01:00:00+00:00"},
-  "created_at": "2026-12-15T09:00:00.000000+00:00",
-  "updated_at": "2026-12-15T09:00:00.000000+00:00"
-}
-```
-
-`active` says whether it holds the checks now, and `next_period` when it runs now or next, in UTC; it is `null` once a window that happens once is over. To add one, send a `title`, its `monitors` and either `starts_at` and `ends_at`, or `"repeat": "weekly"` with the days and times. A time without an offset is read in the time zone of the installation.
-
-Delete a token on your account page when you no longer need it.
-
-### Compatibility
-
-Version 1 of the API only grows, for every PulseWatch 1.x: new addresses, new keys in answers, new optional settings, and new values of codes such as `type`, `error_type` or `kind`. Write clients that ignore keys they do not know. Removing or renaming something, or changing what it means, would come only with a new version of the API under a new path, next to `/api/v1/`. Every answer of the test suite is checked against [`openapi.yaml`](pulsewatch/api/openapi.yaml), so the description and the code cannot drift apart.
-
-The `detail` texts are meant for people and may change; compare the `error` codes.
-
-## Monitors as YAML
-
-**Export** on the dashboard downloads all monitors as a YAML file, and **Import** reads such a file. Use it to move monitors to another installation, or keep the file in Git and change your monitors there.
-
-```yaml
-version: 1
-monitors:
-- name: My API
-  type: http
-  url: https://api.example.com/health
-  method: GET
-  expected_status: 200
-  interval_s: 60
-  timeout_s: 10
-  fail_threshold: 3
-  recover_threshold: 1
-  paused: false
-  channels:
-  - Ops mail
-- name: Database
-  type: tcp
-  host: db.example.com
-  port: 5432
-```
-
-- An import shows what it would change before it saves anything. If one entry has an error, it saves nothing.
-- Monitors are matched by their name: an existing one is changed, the others are added. An import never deletes a monitor.
-- What an entry leaves out keeps its current value. A new monitor gets the default values and, without `channels`, all active channels.
-- `channels` names notification channels that exist already. Channels themselves are not part of the file, because their settings are secrets.
-- The values of custom headers are not exported. An import can set them with `headers`, a map of names and values.
-- Put text in quotes when YAML would read it as something else, such as `"no"`, `"on"` or `"007"`.
-- Maintenance windows are not part of the file.
-
-The API does the same:
-
-```bash
-curl -H "Authorization: Bearer $TOKEN" https://status.example.com/api/v1/monitors/export/ > monitors.yaml
-curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/yaml" --data-binary @monitors.yaml \
-  "https://status.example.com/api/v1/monitors/import/?dry_run=true"
-```
-
-## Prometheus metrics
-
-`/metrics` has the state of every monitor for Prometheus. It needs an API token, of any role:
-
-```yaml
-scrape_configs:
-  - job_name: pulsewatch
-    scheme: https
-    authorization:
-      credentials: pw_...
-    static_configs:
-      - targets: ["status.example.com"]
-```
-
-| Metric | Value |
-| --- | --- |
-| `pulsewatch_monitor_up` | 1 when the monitor is up, 0 when it is down; missing while its state is unknown or it is paused |
-| `pulsewatch_monitor_state` | 1 for the current `state` (`up`, `down`, `unknown` or `paused`), 0 for the others |
-| `pulsewatch_monitor_maintenance` | 1 while a maintenance window holds the checks of the monitor, else 0 |
-| `pulsewatch_monitor_response_seconds` | Response time of the last check |
-| `pulsewatch_monitor_last_check_timestamp_seconds` | When the monitor was last checked |
-| `pulsewatch_monitor_cert_expiry_timestamp_seconds` | When the certificate of an SSL monitor expires |
-| `pulsewatch_notification_deliveries` | Notifications by `status`: `pending`, `sent` or `failed` |
-| `pulsewatch_info` | 1, with the `version` of PulseWatch |
-
-The metrics of a monitor have the labels `id`, `name` and `type`, never its URL or host. For example, alert when a monitor is down for 5 minutes with `pulsewatch_monitor_up == 0` and `for: 5m`.
-
-## Language
-
-The interface is in English by default. Use the **EN / TR** switch in the top bar to change it; your choice is saved to your account. Contributions of new translations are welcome.
-
-## Development
-
-Requirements: Python 3.12+, [uv](https://docs.astral.sh/uv/), Docker.
-
-```bash
-git clone https://github.com/Seybinrencir/pulsewatch.git
-cd pulsewatch
-uv sync
-uv run pre-commit install
-
-docker compose -f compose.dev.yaml run --rm css   # build the Tailwind CSS (no Node.js needed)
-uv run python manage.py migrate        # SQLite by default in development
-uv run python manage.py runserver
-docker compose -f compose.dev.yaml up css-watch   # optional: rebuild CSS on template changes
-
-uv run pytest                          # tests
-uv run ruff check . && uv run ruff format .
-uv run mypy pulsewatch config
-```
-
-Scheduled checks and notifications need Redis, a Celery worker and beat. Without them only "Check now" and "Send test notification" work.
-
-```bash
-docker run -d --name pulsewatch-redis -p 127.0.0.1:6379:6379 redis:8-alpine
-uv run celery --app config worker --loglevel INFO   # add --pool solo on Windows
-uv run celery --app config beat --loglevel INFO
-```
-
-Run the full stack (PostgreSQL, Redis, worker and beat included) from source:
-
-```bash
-sh scripts/init-env.sh
-docker compose -f compose.yaml -f compose.dev.yaml up --build
-```
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Architecture rules, also for coding agents, are in [AGENTS.md](AGENTS.md). Report security problems as described in [SECURITY.md](SECURITY.md).
-
-## Roadmap
-
-| Version | Scope |
-| --- | --- |
-| v0.0 | Project skeleton, Docker, CI, data model, i18n *(done)* |
-| v0.1-alpha | HTTP check engine with SSRF protection, monitor screens, "Check now" *(done)* |
-| v0.1-beta | Background checks (Celery), incidents, dashboard *(done)* |
-| v0.1.0 | Email, webhook and Telegram notifications, data retention, published image *(done)* |
-| v0.2 | TCP and SSL expiry checks, Discord/Slack, charts, status pages, first-run wizard *(done)* |
-| v0.3 | Multiple users and roles, REST API, monitors as YAML, Prometheus `/metrics` *(done)* |
-| v1.0 | Maintenance windows, DNS monitoring, a stable API *(done)* |
-
-## License
-
-[MIT](LICENSE)
