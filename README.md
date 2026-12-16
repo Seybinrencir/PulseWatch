@@ -39,7 +39,7 @@ Then open <http://localhost:8000>:
 
 All settings are in `.env`. [`.env.example`](.env.example) explains each one. Run `docker compose up -d` again after a change.
 
-- **On a server:** put its name or address into `ALLOWED_HOSTS`.
+- **On a server:** put its name or address into `ALLOWED_HOSTS`. `localhost` and `127.0.0.1` stay allowed.
 - **With HTTPS:** put a reverse proxy such as Caddy or Nginx in front of PulseWatch, and set:
 
   ```bash

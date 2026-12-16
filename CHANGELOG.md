@@ -20,6 +20,12 @@ All notable changes to this project are documented here. The format follows
 - The README is shorter: what PulseWatch does, its features and how to install it. The
   development setup moved to CONTRIBUTING.md.
 
+### Fixed
+
+- Setting `ALLOWED_HOSTS` to only the name or address of the server no longer makes the
+  web container unhealthy, which kept the worker and beat from starting. `localhost` and
+  `127.0.0.1` are now always allowed.
+
 ### Security
 
 - The image installs the latest Debian security updates on top of its base image (among

@@ -23,7 +23,15 @@ PULSEWATCH_VERSION = "1.1.0"
 
 SECRET_KEY = env("SECRET_KEY")
 DEBUG = env.bool("DEBUG", default=False)
-ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
+
+
+def with_local_hosts(hosts: list[str]) -> list[str]:
+    """Add the local names, which the container healthcheck (127.0.0.1/healthz) needs."""
+    return [*hosts, *(host for host in ("localhost", "127.0.0.1") if host not in hosts)]
+
+
+# Setting only the public name of a server must not break the healthcheck.
+ALLOWED_HOSTS = with_local_hosts(env.list("ALLOWED_HOSTS", default=[]))
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 
 # Fernet key for encrypting secrets at rest (monitor headers, channel config).
