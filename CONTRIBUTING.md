@@ -5,12 +5,41 @@ Thanks for helping with PulseWatch. Bug reports, translations and pull requests 
 ## Before you start
 
 - **Bugs:** open an issue with the steps to reproduce it and your version. Remove tokens, passwords and private URLs from logs.
-- **Features:** open an issue first. The scope of each release is fixed (see the roadmap in the [README](README.md#roadmap)); new ideas get the label `later`.
+- **Features:** open an issue first. The scope of each release is fixed (see the roadmap in [AGENTS.md](AGENTS.md#12-roadmap-and-current-phase)); new ideas get the label `later`.
 - **Security problems:** see [SECURITY.md](SECURITY.md), not the issue tracker.
 
 ## Setup
 
-See [Development](README.md#development) in the README. The architecture and its rules are in [AGENTS.md](AGENTS.md); please read the section about the part you change. Three of them matter most:
+Requirements: Python 3.12+, [uv](https://docs.astral.sh/uv/), Docker.
+
+```bash
+git clone https://github.com/Seybinrencir/pulsewatch.git
+cd pulsewatch
+uv sync
+uv run pre-commit install
+
+docker compose -f compose.dev.yaml run --rm css   # build the Tailwind CSS (no Node.js needed)
+uv run python manage.py migrate        # SQLite by default in development
+uv run python manage.py runserver
+docker compose -f compose.dev.yaml up css-watch   # optional: rebuild CSS on template changes
+```
+
+Scheduled checks and notifications need Redis, a Celery worker and beat. Without them only "Check now" and "Send test notification" work.
+
+```bash
+docker run -d --name pulsewatch-redis -p 127.0.0.1:6379:6379 redis:8-alpine
+uv run celery --app config worker --loglevel INFO   # add --pool solo on Windows
+uv run celery --app config beat --loglevel INFO
+```
+
+Run the full stack (PostgreSQL, Redis, worker and beat included) from source:
+
+```bash
+sh scripts/init-env.sh
+docker compose -f compose.yaml -f compose.dev.yaml up --build
+```
+
+The API is described in [`pulsewatch/api/openapi.yaml`](pulsewatch/api/openapi.yaml). The architecture and its rules are in [AGENTS.md](AGENTS.md); please read the section about the part you change. Three of them matter most:
 
 - `pulsewatch/engine` never imports Django.
 - Every outgoing HTTP request goes through `engine/netguard.py`.
