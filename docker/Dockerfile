@@ -13,7 +13,7 @@ ADD --checksum=sha256:ffcd0d21dbd7c605dc12743ff0c0b47debc963c86b399674084c1c8f2c
 # CSS is the same on every platform, so it is built natively on the build machine
 # (no emulation when building the arm64 image). Also used by compose.dev.yaml.
 FROM tailwind-bin-${BUILDARCH} AS tailwind-bin
-FROM --platform=$BUILDPLATFORM python:3.14-slim AS tailwind
+FROM --platform=$BUILDPLATFORM python:3.15-slim AS tailwind
 COPY --from=tailwind-bin --chmod=755 /tailwindcss /usr/local/bin/tailwindcss
 WORKDIR /src
 
@@ -25,7 +25,7 @@ COPY templates templates
 RUN tailwindcss --input static/src/app.css --output /out/app.css --minify
 
 # ---- Build stage: dependencies, translations, static files ----
-FROM python:3.14-slim AS builder
+FROM python:3.15-slim AS builder
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.14 /uv /usr/local/bin/uv
 
@@ -52,7 +52,7 @@ RUN SECRET_KEY=build-only DATABASE_URL=sqlite:////tmp/build.sqlite3 \
         && /opt/venv/bin/python manage.py collectstatic --noinput --ignore src"
 
 # ---- Runtime stage: no build tools, non-root user ----
-FROM python:3.14-slim
+FROM python:3.15-slim
 
 # Take Debian security fixes that the base image has not picked up yet.
 RUN apt-get update \
